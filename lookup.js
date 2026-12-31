@@ -43,7 +43,7 @@ const prefix={ו:'and',ה:'the',ב:'in',ל:'to',מ:'from',ש:'that',כ:'like'}
 export function resolveWord(key,index,dictionary,glossary,hint){
  const word=extra[key]||hint||dictionary[key]||(glossary[key]?{e:glossary[key]}:null)
  const card=index.get(word?.base||key)||index.get(word?.p?.replace(/[^א-ת]/g,''))
- if(card||word?.base)return {card,word}
+ if(card||word?.base||word?.parts)return {card,word}
  const base=key.slice(1)
  if(prefix[key[0]]&&base.length>1){
    const c=index.get(base)

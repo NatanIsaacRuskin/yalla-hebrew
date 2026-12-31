@@ -1,0 +1,4 @@
+Frequency bands in data/cards.json adapted by Yalla from Hermit Dave’s FrequencyWords, Hebrew OpenSubtitles 2018.
+https://github.com/hermitdave/FrequencyWords/blob/master/content/2018/he/he_50k.txt
+Matching spellings grouped into broad rank bands. These bands are licensed under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/

@@ -31,12 +31,41 @@ export const levelAt=xp=>goals.filter(n=>xp>=n).length
 export const tenses=xp=>['Present','Past','Future'].slice(0,levelAt(xp))
 const past=new Set('sa-me-akh.happy et-mol.yesterday kvar.already af-e-khad.nobody kha-val-al-ha-zman.amazing kmo.like ba-sof.in kho-desh.month dav-ka.actually sakh-ha-kol.all al-ha-pa-nim.awful she-a-var.last be-ats-mi.by me-u-le.excellent a-rokh.long nu.come'.split(' '))
 const future=new Set('ma-khar.tomorrow nir-e.we-ll be-se-der.ok'.split(' '))
+// Highest-use conversational words come first. These bundles teach a
+// sentence pattern together, rather than treating every spelling in isolation.
+const startSets=[
+ ['I, you and yes or no','אני אתה את כן לא'],
+ ['What is this?','זה מה הוא היא מי'],
+ ['Ask for something','רוצה צריך יש אין לי'],
+ ['Polite requests','שלום תודה בבקשה סליחה אפשר'],
+ ['Ask a question','איפה איך למה כמה מתי'],
+ ['Talk about us','אנחנו אתם הם של עם'],
+ ['Talk about today','היום עכשו פה שם יום'],
+ ['Tell someone what you do','עושה הולך בא עובד גר'],
+ ['Follow a conversation','יודע מבין מדבר אומר שומע'],
+ ['React naturally','טוב בסדר רגע ברור באמת'],
+ ['Join two thoughts','גם אבל כי או אם'],
+ ['Who owns it?','שלי שלך אותי לנו על'],
+ ['Describe an action','יכול רואה חושב אוהב לומד'],
+ ['Ask how much','רק עוד קצת הרבה מאוד'],
+ ['Order at a café','מים קפה חלב שותה אוכל'],
+ ['Make plans','בית עבודה זמן מקום כסף'],
+ ['Ask for help','בעיה שאלה אחד משהו מישהו'],
+ ['Everyday replies','בטח אולי ממש בדיוק נכון']
+].map(([title,keys])=>({title,keys:keys.split(' ')}))
+const priority=new Map(startSets.flatMap((s,i)=>s.keys.map(key=>[key,i])))
+const second=new Set('אפילו לפני עד בין לו בגלל בשביל פשוט שוב אחר כאילו ככה תמיד פעם'.split(' '))
+function originalLevel(c){
+ const step=path.find(s=>s.tiers.includes(c.tier))
+ if(!step)return c.level
+ const level=['makh-lit.decide','ko-tev.write'].includes(c.id)?1:step.level
+ return Math.max(level,past.has(c.id)?2:future.has(c.id)?3:1)
+}
 export function prepare(cards){
-
  for(const c of cards){
-   c.level=path.find(s=>s.tiers.includes(c.tier)).level
-   if(c.id==='makh-lit.decide'||c.id==='ko-tev.write')c.level=1
-   c.level=Math.max(c.level,past.has(c.id)?2:future.has(c.id)?3:1)
+   c.originalLevel=originalLevel(c)
+   c.level=priority.has(c.key)?1:second.has(c.key)?Math.min(2,c.originalLevel):c.originalLevel
+   c.priority=priority.get(c.key)??(20+(c.frequencyBand||5))
    if(c.forms){
      const box=document.createElement('div')
      box.innerHTML=c.table
@@ -53,6 +82,50 @@ export function lessonsAt(lessons,xp){
 }
 
 export function wordSets(cards){
+ const byKey=new Map(cards.map(c=>[c.key,c]))
+ const sets=startSets.map(({title,keys},i)=>({
+   id:'core-'+i,level:1,title,words:keys.map(k=>byKey.get(k))
+ }))
+ for(const step of path){
+   const pool=cards.filter(c=>c.level===step.level&&!priority.has(c.key))
+   const groups=new Map()
+   for(const c of pool){
+     const title=c.tier!==beginnerTier?c.tier:
+       c.key.startsWith('יום ')?'Weekdays':
+       ['הן','זאת','אלה','הזה'].includes(c.key)?'They, this and these':
+       ['כל הזמן','בקר','ערב','אחר הצהרים'].includes(c.key)?'Time of day':'Numbers and money'
+     if(!groups.has(title))groups.set(title,[])
+     groups.get(title).push(c)
+   }
+   const rest=[],local=[]
+   function split(title,words){
+     words.sort((a,b)=>a.priority-b.priority)
+     const n=Math.ceil(words.length/5)
+     for(let i=0;i<n;i++){
+       const group=words.slice(Math.floor(i*words.length/n),Math.floor((i+1)*words.length/n))
+       local.push({level:step.level,title:title+(n>1?' · '+(i+1):''),words:group,id:group[0].id})
+     }
+   }
+   for(const [title,words] of groups){
+     if(words.length<3)rest.push(...words)
+     else split(title,words)
+   }
+   if(rest.length&&rest.length<3){
+     const donor=local.find(g=>g.words.length===5)
+     rest.push(...donor.words.splice(-(3-rest.length)))
+   }
+   if(rest.length)split('Everyday mix',rest)
+   const rank=g=>g.words.reduce((n,c)=>n+c.priority,0)/g.words.length
+   sets.push(...local.sort((a,b)=>rank(a)-rank(b)))
+ }
+ return sets
+}
+
+// Used once to protect completed checkpoints when upgrading the original deck.
+export function priorSets(cards){
+ return originalSets(cards.filter(c=>!c.id.startsWith('noun.')&&!c.id.startsWith('verb.')).map(c=>({...c,level:c.originalLevel})))
+}
+function originalSets(cards){
  const sets=[]
  for(const step of path){
    const pool=cards.filter(c=>c.level===step.level)
@@ -89,7 +162,7 @@ export const coreLessons=step=>step.lessons.slice(0,3)
 export function checkpoint(step,state,sets,locked){
  const next=path[step.level]
  const groups=sets.filter(g=>g.level===step.level)
- const done=groups.filter(g=>g.words.every(locked)).length
+ const done=Math.max(state.previousSets?.[step.level]||0,groups.filter(g=>g.words.every(locked)).length)
  const pending=coreLessons(step).filter(id=>!state.read?.[id])
  const intro=next&&next.level<=3?next.lessons[0]:null
  const ready=!!next&&state.xp>=next.xp&&done>=requiredSets&&!pending.length

@@ -51,7 +51,10 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
    }
    sounds.set(clean(c.he),c.tr)
  }
- for(const c of cards)for(const name of [c.he,c.key])index.set(clean(name),c)
+ for(const c of cards){
+   if(c.key.startsWith('noun:'))index.set(c.key,c)
+   else for(const name of [c.he,c.key])index.set(clean(name),c)
+ }
  function annotate(){
    const selector='.token,.reading button,.branch,.anchor,.big,.pairs [lang=he],.option [lang=he],.tiles .tile,.tile.he,.option'
    for(const node of (page.hidden?stream:page).querySelectorAll(selector)){
@@ -155,6 +158,7 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
        for(const n of family.nodes)panel.append(el('h3',n.he+' · '+n.en),el('small',n.kind),el('div',n.tr,'tr'),el('p',n.line),el('small',n.translation))
        title.append(panel)
      }
+     if(c.level>activeLevel())title.append(el('small','Reference · Practice starts at Temple level '+c.level))
      content.append(title,forms,example,el('h4','Memory hook'),hook,store)
    }
    const info=[word,t?.e,c?.he,c?.en,c?.root,context?.sentence?.[0],context?.title].filter(Boolean).join(' • ')
@@ -213,7 +217,8 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
    const active=list.find(g=>g.id===state.setId&&count(g)<g.words.length)||list.find(g=>count(g)<g.words.length)||list[0]
    const day=new Date()
    const available=cards.filter(c=>c.level<=activeLevel())
-   const daily=available[Math.floor(Date.UTC(day.getFullYear(),day.getMonth(),day.getDate())/86400000)%available.length]
+   const dailyPool=activeLevel()===1?sets.slice(0,Math.min(18,8+list.filter(g=>g.words.every(locked)).length)).flatMap(s=>s.words):available
+   const daily=dailyPool[Math.floor(Date.UTC(day.getFullYear(),day.getMonth(),day.getDate())/86400000)%dailyPool.length]
    page.append(btn('Word of the day   ·   '+daily.he+'   ›',()=>openWord(daily),'daily'),
      btn('Practice · '+active.title,()=>adaptive(active),'action'),el('p','Try from memory first. Missed words come back with help. Tap any set to study it or choose your own drill.'))
    levels(selected,groups)
@@ -595,8 +600,19 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
      const update=()=>{
        const q=search.value.trim().toLowerCase().replace(/[\u0591-\u05c7]/g,"")
        results.replaceChildren()
-       for(const c of cards.filter(c=>!q||clean(c.he).includes(q)||c.en.toLowerCase().includes(q)||c.key.includes(q)))
-         results.append(btn(c.he+' · '+c.en,()=>openWord(c),'list word-link'))
+       const seen=new Set()
+       if(q)for(const [key,t] of Object.entries(dictionary)){
+         if(key!==q&&!t.e?.toLowerCase().includes(q))continue
+         const c=index.get(t.base||key)
+         if(c&&(clean(c.he)===key||c.key===key))continue
+         if(seen.has(key))continue
+         seen.add(key)
+         results.append(btn(key+' · '+t.e,()=>lookup(key,null,t),'list word-link'))
+       }
+       for(const c of sets.flatMap(g=>g.words)){
+         if(q&&!clean(c.he).includes(q)&&!c.en.toLowerCase().includes(q)&&!c.key.includes(q)&&!c.plural?.includes(q))continue
+         results.append(btn(c.he+' · '+c.en+' · L'+c.level,()=>openWord(c),'list word-link'))
+       }
        if(!results.children.length)results.append(el('p','No matches'))
      }
      const dictionaryPanel=el('details','','panel')

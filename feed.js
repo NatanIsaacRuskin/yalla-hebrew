@@ -4,7 +4,7 @@ import {gaps} from './listen.js'
 import {families} from './families.js'
 import {scenes} from './hunt.js'
 import {passages} from './context.js'
-import {prepare,wordSets,curriculum,goals,tenses} from './course.js'
+import {prepare,priorSets,wordSets,curriculum,goals,tenses} from './course.js'
 import {review,pick,shuffled,choose} from './review.js'
 const stream=document.querySelector('#stream')
 const stats=document.querySelector('#stats')
@@ -26,20 +26,32 @@ prepare(cards)
 const trees=families(cards)
 const sets=wordSets(cards)
 const locked=c=>c.ids.every(id=>progress[id]?.lk||progress[id]?.s>=3)
+if(!state.previousSets){
+ const old=priorSets(cards)
+ state.previousSets={}
+ for(const g of old){
+   if(g.words.every(locked))state.previousSets[g.level]=(state.previousSets[g.level]||0)+1
+   if(g.id===state.setId)state.setId=sets.find(s=>s.words.some(w=>w.id===(g.words.find(c=>!locked(c))||g.words[0]).id))?.id
+ }
+}
 const activeLevel=()=>curriculum(state,sets,locked)
-let short,pools,stage
+let short,pools,stage,windowSize
 function updateCourse(){
  const level=activeLevel()
- if(stage===level)return
+ const size=level===1?40+5*Math.floor(cards.filter(c=>locked(c)||state.reviews[c.id]?.reps||state.production?.[c.id]?.reps).length/3):Infinity
+ if(stage===level&&windowSize===size)return
+ windowSize=size
  stage=level
- short=cards.filter(c=>c.level<=stage).filter(c=>c.he.length<24&&c.en.length<=34)
+ const available=sets.filter(g=>g.level<=stage).flatMap(g=>g.words).filter(c=>c.he.length<24&&c.en.length<=34)
+ const first=available.filter((c,i)=>i<size||locked(c)||stars[c.key]||state.reviews[c.id]||state.production?.[c.id])
+ short=first
 pools={
   roots:trees.filter(f=>f.base.level<=stage||f.base.id==='rats.run').flatMap(f=>f.nodes),
-  hunt:short.filter(c=>scenes.some(s=>s.level<=stage&&s.id===c.id)),
-  context:short.filter(c=>passages.some(p=>p.level<=stage&&p.id===c.id)),
+  hunt:available.filter(c=>scenes.some(s=>s.level<=stage&&s.id===c.id)),
+  context:available.filter(c=>passages.some(p=>p.level<=stage&&p.id===c.id)),
   meaning:short,
   produce:short,
-  gender:short.filter(c=>c.gender&&!c.gender.includes('·')),
+  gender:available.filter(c=>c.gender&&!c.gender.includes('·')&&!c.gender.includes(' or ')).slice(0,size===Infinity?size:Math.max(6,size-34)),
   flip:short,
   match:short.filter(c=>c.en.length<=16&&c.he.length<=16),
   verb:short.filter(c=>c.forms),
@@ -47,6 +59,11 @@ pools={
   build:short.filter(c=>c.tokens.length>=3&&c.tokens.length<=6&&c.sentence[0].length<39&&c.sentence[2].length<50&&!/[,:;]/.test(c.sentence[0])),
   word:short.filter(c=>c.sentence[0].length<44&&c.sentence[2].length<55)
 }
+ for(const type of ['hunt','context']){
+   const early=pools[type].filter(c=>first.includes(c))
+   if(early.length>=5)pools[type]=early
+   else pools[type]=pools[type].slice(0,8)
+ }
  pools.transfer=pools.context
  pools.dictation=pools.context.filter(c=>passages.find(p=>p.id===c.id).audio).concat(gaps.filter(g=>g.level<=stage))
 }
@@ -433,7 +450,7 @@ function start(which,target){
    else message('All caught up','Your saved words stay here.','Back to feed',()=>start('feed'))
    current=stream.firstChild
  }else{
-   const card=(state.count||history.length)?choose(short,history,stars,progress,state.reviews):cards.find(c=>c.id==='makh-lit.decide')
+   const card=(state.count||history.length)?choose(short,history,stars,progress,state.reviews):cards.find(c=>c.id==='ro-tse.want')
    history.push(card.id)
    types.push('meaning')
    current=show(sessionType||state.types?.length?plan():{type:'meaning',card})
