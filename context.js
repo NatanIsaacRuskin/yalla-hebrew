@@ -23,6 +23,8 @@ export function contextCard({item,c,hero,prompt,controls,el,btn,lookup,grade}){
  const [before,after]=item.text.split(item.target)
  text.append(before,el('mark',item.target),after)
  hero.append(el('div','From context','label'),prompt)
+ let helped=false
+ text.querySelector('mark').addEventListener('click',()=>helped=true,true)
  prompt.append(text)
  const input=el('input')
  input.placeholder='Your guess in English (optional)'
@@ -34,11 +36,11 @@ export function contextCard({item,c,hero,prompt,controls,el,btn,lookup,grade}){
    if(input.value.trim())controls.append(el('small','Your guess · '+input.value.trim()))
    controls.append(btn(item.target+' · '+item.meaning,()=>lookup(item.target,c,{e:item.meaning},c),'answer-key'),el('small',item.clue))
    const rate=right=>{
-     grade(right)
-     controls.replaceChildren(btn(c.he+' · '+c.en,()=>lookup(c.he,c,{e:c.en,t:c.tr},c),'answer-key'),el('small',c.root),el('div',item.translation),el('b',right?'✓ Correct':'Back for another try',right?'good':'miss'))
+     grade(right&&!helped,helped)
+     controls.replaceChildren(btn(c.he+' · '+c.en,()=>lookup(c.he,c,{e:c.en,t:c.tr},c),'answer-key'),el('small',c.root),el('div',item.translation),el('b',helped?'With help · Try again later':right?'✓ Correct':'Back for another try',right?'good':'miss'))
    }
    const row=el('div','','row')
-   row.append(btn('Missed it',()=>rate(false)),btn('Got it',()=>rate(true),'action'))
+   row.append(btn('Missed it',()=>rate(false)),btn(helped?'With help':'Got it',()=>rate(true),'action'))
    controls.append(row)
  },'action')
  controls.append(el('h3','What does the highlighted word mean?'),input,reveal)

@@ -37,7 +37,7 @@ export function exercise({type,slide,hero,prompt,controls,el,btn,item,c,detail,g
    finished=true
    const right=consonants(guess)===consonants(item.target)
    const credit=right&&!assisted
-   grade(credit)
+   grade(credit,assisted)
    text.textContent=line.replace('___',item.target)
    const label=right?(assisted?'With help · Review soon':'✓ Correct'):'Target wording'
    controls.replaceChildren(el('b',label,credit?'good':'miss'),item.human?el('b',item.target+' · '+item.meaning,'answer-key'):btn(item.target+' · '+item.meaning,()=>detail(c),'answer-key'))

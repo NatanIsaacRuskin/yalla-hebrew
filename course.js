@@ -25,7 +25,7 @@ export const path=[
    goal:"Switch between everyday slang and formal Hebrew.",
    tiers:["Street talk 1", "Street talk 2", "Talking tools 1: fillers", "Weather, time and less", "Months 1", "Months 2, myself, each other"],
    lessons:["reading-1", "reading-2", "fut2-2", "fut2-5", "fut2-8", "fut2-11", "pual-1", "hofal-1"]},
-].map((step,i)=>({...step,level:i+1,elo:1000+i*50}))
+].map((step,i)=>({...step,level:i+1,elo:[800,810,825,845,870,900][i]}))
 export const topics=path.map(s=>s.topic)
 export const tenses=level=>['Present','Past','Future'].slice(0,level)
 const past=new Set('sa-me-akh.happy et-mol.yesterday kvar.already af-e-khad.nobody kha-val-al-ha-zman.amazing kmo.like ba-sof.in kho-desh.month dav-ka.actually sakh-ha-kol.all al-ha-pa-nim.awful she-a-var.last be-ats-mi.by me-u-le.excellent a-rokh.long nu.come'.split(' '))
@@ -175,10 +175,12 @@ export function curriculum(state,sets,locked){
  return path.length
 }
 
-// v47 required both XP and lesson/set milestones. Preserve only actual unlocks.
+// Capture actual pre-mastery unlocks before replacing the old scoring scale.
 export function migrateLevels(state,sets,locked){
- if(state.legacyLevel!=null)return
- const thresholds=[0,1000,3000,6000,10000,15000]
- const eligible=thresholds.filter(n=>n<=(state.xp||0)).length
- state.legacyLevel=Math.min(eligible,curriculum({...state,peakElo:path.at(-1).elo},sets,locked))
+ if(state.mastery)return
+ const thresholds=state.peakElo!=null?[1000,1050,1100,1150,1200,1250]:[0,1000,3000,6000,10000,15000]
+ const prior=state.peakElo??state.xp??0
+ const eligible=thresholds.filter(n=>n<=prior).length
+ const earned=curriculum({...state,peakElo:path.at(-1).elo},sets,locked)
+ state.legacyLevel=Math.max(1,state.legacyLevel||1,Math.min(earned,eligible))
 }

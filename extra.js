@@ -54,27 +54,29 @@ export function extraMenu({words,state,activeLevel,screen,page,el,btn,lookup,sta
 export function extraCard({slide,hero,prompt,controls,el,btn,lookup,state,award,item}){
  const {word:v,n,total}=item
  const previous=state.extraReviews[v.key]
+ const reverse=previous?.reps>0
+ const id='extra/'+v.key
  let peek=false
  hero.append(el('div',(previous?'Review':'New word')+' · '+n+' / '+total,'label'),prompt)
  const face=btn(v.p,()=>{peek=true;lookup(v.p,null,v)},'token')
  face.lang='he'
  const heading=el('h2')
- heading.append(face)
+ heading.append(reverse?v.e:face)
  prompt.append(heading)
- const reveal=btn('Reveal meaning',()=>{
+ const reveal=btn(reverse?'Reveal Hebrew':'Reveal meaning',()=>{
    const row=el('div','','row')
    const assisted=peek
    function answer(right){
      const success=right&&!assisted
      const result=review(previous,success,Date.now())
-     if(!assisted)attempt(state,'flip',right,v.level)
+     if(!assisted)attempt(state,reverse?'produce':'flip',right,v.level,id)
      state.extraReviews[v.key]=result
      slide.leave()
      award()
      row.replaceWith(el('b',success?'Review in '+result.days+(result.days===1?' day':' days'):'Review in a minute'))
    }
    row.append(btn('Again',()=>answer(false)),btn(assisted?'With help':'I knew it',()=>answer(true),'tile primary'))
-   controls.replaceChildren(el('h3',v.e),el('small',v.parts),row,extraSource(v,el))
+   controls.replaceChildren(reverse?face:el('h3',v.e),el('small',v.parts),row,extraSource(v,el))
  },'action')
- controls.append(el('h3','What does this mean?'),reveal)
+ controls.append(el('h3',reverse?'Say it in Hebrew':'What does this mean?'),reveal)
 }

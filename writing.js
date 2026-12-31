@@ -95,6 +95,7 @@ export function writing({page,state,save,award,detail,cards,tokens,btn,el,single
    const input=el('textarea')
    input.dir='rtl';input.lang='he';input.placeholder='…'
    const result=el('div','','result')
+   let helped=false
    const check=btn('Check answer',async()=>{
      const answer=input.value.trim()
      if(!answer){input.focus();return}
@@ -109,14 +110,14 @@ export function writing({page,state,save,award,detail,cards,tokens,btn,el,single
        }catch(e){judged=false;note=tutorMessage(e)+' Compare with the example. Other wording may also work.'}
      }
      if(!card.isConnected)return
-     if(judged){attempt(state,'write',correct,level);save()}
+     if(judged&&!helped){attempt(state,'write',correct,level,c.id);save()}
      if(correct){state.writingLevels??={};state.writingLevels[level]=(state.writingLevels[level]||0)+1;state.written=(state.written||0)+1;award()}
      result.replaceChildren(el('b',correct?'Correct':'Model answer'),el('h3',model),el('p',note))
      tokens(result,c)
      check.remove()
      ask(result,english+' / '+model+' / '+answer)
    },'action')
-   card.append(input,check,btn('Verb hint',()=>detail(c),'link'),result,btn('↑ Next sentence',()=>card.nextElementSibling?.scrollIntoView({behavior:'smooth'}),'link'))
+   card.append(input,check,btn('Verb hint',()=>{helped=true;detail(c)},'link'),result,btn('↑ Next sentence',()=>card.nextElementSibling?.scrollIntoView({behavior:'smooth'}),'link'))
    if(single)card.lastChild.remove()
    deck.append(card)
  }

@@ -36,7 +36,7 @@ if(!state.previousSets){
  }
 }
 migrateLevels(state,sets,locked)
-initElo(state)
+initElo(state,cards,locked)
 const activeLevel=()=>curriculum(state,sets,locked)
 let short,pools,stage,windowSize
 function updateCourse(){
@@ -206,7 +206,12 @@ function show({card:c,type,group,onMatched,existing}){
  const label=find('label')
  label.textContent=labels[type]||''
  prompt.innerHTML=face(c)
- let done=false
+ let done=false,assisted=false
+ if(type==='meaning'||type==='flip'){
+   prompt.addEventListener('click',e=>{
+     if(e.target.closest('h1 button')&&!done&&!controls.querySelector('.details'))assisted=true
+   },true)
+ }
  const mark=button('','save',async()=>{
    stars[c.key]=!stars[c.key]
    updateMark()
@@ -236,10 +241,10 @@ slide.nextElementSibling?.scrollIntoView({behavior:matchMedia('(prefers-reduced-
      combo=correct?combo+1:0
      const before=overall(state)
      for(const [word,right] of answers){
-       schedule(word,right,type)
+       schedule(word,right&&!assisted,type,assisted)
      }
-     const delta=overall(state)-before
-     const change=delta?' · '+(delta>0?'+':'')+delta+' Elo':''
+     const delta=Number((overall(state)-before).toFixed(2))
+     const change=assisted?' · With help':delta?' · '+(delta>0?'+':'')+delta+' Elo':''
      feedback.innerHTML=type==='match'?'<b class="good">'+explain+change+'</b>':(correct?'<b class="good">Correct'+change+(combo>1?' · '+combo+' in a row':'')+'</b>':'<b class="miss">Keep practicing'+change+'</b>')+'<span>'+explain+'</span>'
    }
    counters()

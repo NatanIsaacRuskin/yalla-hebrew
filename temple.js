@@ -17,7 +17,7 @@ export function temple(page,state,cards,locked,sets,course,start){
  box.append(status)
  if(protectedScore(state)){
    const note=document.createElement('small')
-   note.textContent='Protected · Misses cost nothing. Your next win raises Elo.'
+   note.textContent='Protected · Misses cost nothing. Review a missed item to recover.'
    box.append(note)
  }
  page.append(box)
@@ -45,7 +45,7 @@ export function temple(page,state,cards,locked,sets,course,start){
    box.className='goals'
    box.innerHTML='<b>To unlock Level '+(level+2)+'</b><div>'+Math.min(done,requiredSets)+' / '+requiredSets+' sets locked · '+(3-pending.length)+' / 3 core lessons read</div>'
    const ratingGoal=document.createElement('div')
-   ratingGoal.textContent=(peak(state)>=next.elo?'✓ ':'')+'Peak Elo '+next.elo+(peak(state)<next.elo?' · '+(next.elo-peak(state))+' to go':'')
+   ratingGoal.textContent=(peak(state)>=next.elo?'✓ ':'')+'Peak Elo '+next.elo+(peak(state)<next.elo?' · ' +Number((next.elo-peak(state)).toFixed(2))+' to go':'')
    box.append(ratingGoal)
    const target=preview||pending[0]
    const b=document.createElement('button')

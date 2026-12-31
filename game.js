@@ -1,3 +1,4 @@
+import {masteryLabel} from './mastery.js'
 import {attempt,journey,questsPanel} from './journey.js'
 import {installExtra,extraMenu,extraCard,extraSource} from './extra.js'
 import {enableWords,resolveWord,choiceLookup} from './lookup.js'
@@ -153,10 +154,11 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    if(word){
      content.append(el('h2',word),el('p',[document.documentElement.dataset.reading==='off'?'':t?.t,t?.e,t?.parts,t?.root].filter(Boolean).join(' · ')||c?.en||'No local entry for this form.'))
    }
-   if(t?.level&&t?.pos)content.append(extraSource(t,el))
+   if(t?.level&&t?.pos)content.append(el('small',masteryLabel(state,'extra/'+t.key),'mastery-stage'),extraSource(t,el))
    if(c){
      const title=el('div','','entry')
      title.append(el('h2',c.he),el('span',c.tr,'tr'),el('h3',c.en),el('p',[c.gender.replace(' · feminine form below',''),c.root].filter(Boolean).join(' · ')))
+     title.append(el('small',masteryLabel(state,c.id),'mastery-stage'))
      const example=el('div','','panel')
      example.append(el('h3',c.sentence[0]),el('small',c.sentence[1],'tr'),el('p',c.sentence[2]))
      tokens(example,c)
@@ -444,9 +446,9 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    if(['dictation','transfer'].includes(type)){
      const item=card.human?card:passages.find(p=>p.id===card.id)
      slide.classList.add('story','context','drill')
-     exercise({type,slide,item,c:card,hero,prompt,controls,el,btn,detail:openWord,grade:right=>{
+     exercise({type,slide,item,c:card,hero,prompt,controls,el,btn,detail:openWord,grade:(right,helped)=>{
        slide.leave()
-       schedule(card,right,type)
+       schedule(card,right,type,helped)
        award()
      }})
      return slide
@@ -472,9 +474,9 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    if(type==='context'){
      const item=passages.find(p=>p.id===card.id)
      slide.classList.add('story','context')
-     contextCard({item,c:card,hero,prompt,controls,el,btn,lookup,grade:right=>{
+     contextCard({item,c:card,hero,prompt,controls,el,btn,lookup,grade:(right,helped)=>{
        slide.leave()
-       schedule(card,right,'context')
+       schedule(card,right,'context',helped)
        award()
        if(!item.audio)return
        const sound=soundControls({slide,src:item.audio,el,btn})
@@ -519,7 +521,10 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
          if(state.storyWords[key]!==card){controls.replaceChildren(el('p','Removed from story review'));return}
          const success=right&&!helped
          const result=review(card.progress,success,Date.now())
-         attempt(state,'flip',success,card.level)
+         if(!helped){
+           const found=resolveWord(clean(word),index,dictionary,glossary)
+           attempt(state,'flip',success,card.level,found.card?.id||(found.word?.key?'extra/'+found.word.key:null))
+         }
          Object.assign(card,{progress:result,due:result.due})
          slide.leave()
          award()
@@ -571,7 +576,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
            if(a.textContent===s.choices[0])a.classList.add('yes')
          }
          if(!correct)b.classList.add('no')
-         attempt(state,'story',correct,s.level)
+         attempt(state,'story',correct,s.level,s.text)
          state.storyMemory??={}
          state.storyMemory[s.text]=review(state.storyMemory[s.text],correct,Date.now())
          slide.leave()
@@ -665,7 +670,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
              b.disabled=true
              if(b.textContent===target)b.classList.add('yes')
            }
-           attempt(state,'grammar',text===target,l.level);save()
+           attempt(state,'grammar',text===target,l.level,l.id+'/'+target);save()
            if(text===target){award();practice.append(el('p','Correct'))}
            else choice.classList.add('no')
            practice.append(btn('Continue practice',()=>question(i+1),'link'))

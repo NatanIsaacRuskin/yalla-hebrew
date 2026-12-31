@@ -95,7 +95,7 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
      tokens(text,{title:clip.he,story:(clip.cue||cues[clip.id])[0]})
      const row=el('div','','row')
      const answer=right=>{
-       attempt(state,'speak',right,(clip.cue||cues[clip.id])[0])
+       attempt(state,'speak',right,(clip.cue||cues[clip.id])[0],clip.id)
        memory[clip.id]=review(memory[clip.id],right,Date.now())
        slide.leave();award()
        row.replaceWith(el('b',right?'✓ Correct':'Repeat with the speaker, then swipe'))
@@ -107,7 +107,7 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
    }
    function reveal(right,assisted=false){
      const success=right&&!assisted
-     if(!assisted)attempt(state,'listen',success,(clip.cue||cues[clip.id])[0])
+     if(!assisted)attempt(state,'listen',success,(clip.cue||cues[clip.id])[0],clip.id,Date.now(),reps+1)
      state.listening[clip.id]=review(state.listening[clip.id],success,Date.now())
      slide.leave();award()
      const text=el('div',clip.he,'passage')

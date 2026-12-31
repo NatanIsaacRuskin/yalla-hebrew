@@ -351,3 +351,6 @@ html[data-theme] header .inspect[aria-pressed=true]{color:var(--paper,#092a24)}
 .memory details[open] summary:after{transform:rotate(90deg)}
 .memory summary span{flex:1}
 .memory .word-link{font-size:15px}
+.stage-row{display:flex;justify-content:space-between;padding:.45rem 0;border-bottom:1px solid var(--line)}
+.mastery-stage{display:block;margin-top:.4rem;font-size:.85rem}
+@media(max-width:390px){#stats{font-size:12px;gap:6px}}
