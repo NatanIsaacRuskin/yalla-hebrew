@@ -19,7 +19,7 @@ state.dictation??={}
 state.sentences??={}
 state.roots??={}
 const track=type=>type==='roots'?state.roots:type==='transfer'?state.sentences:type==='dictation'?state.dictation:type==='produce'?state.production:state.reviews
-const save=()=>localStorage.setItem('yalla-fresh-v1',JSON.stringify(state))
+const save=()=>{localStorage.setItem('yalla-fresh-v1',JSON.stringify(state));window.yallaSave?.()}
 const cards=await fetch('data/cards.json').then(r=>r.json())
 prepare(cards)
 const trees=families(cards)

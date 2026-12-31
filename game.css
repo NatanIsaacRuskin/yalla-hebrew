@@ -195,3 +195,4 @@ nav button:focus-visible{outline:2px solid var(--mint);outline-offset:-4px;borde
 #page .practice-menu .list small{color:#b8c9db}
 #page .practice-menu .list:first-of-type small{color:#b9e4db}
 #page summary{cursor:pointer;line-height:1.6}
+.cloud-profile .action,.cloud-profile .tile{width:100%;margin:8px 0}.cloud-profile .link{width:100%}

@@ -19,7 +19,7 @@ export function ask(parent,context,focus=false){
    try{
      const result=await tutor('Context '+context+'\nQuestion '+input.value+'\nReturn {"answer":"short explanation in English"}')
      out.textContent=result.answer||'Try rephrasing your question.'
-   }catch{out.textContent='AI unavailable. Check your connection and server key.'}
+   }catch{out.textContent='AI unavailable. Check Profile pairing and your connection.'}
    finally{submit.disabled=false}
  }
  parent.append(form)

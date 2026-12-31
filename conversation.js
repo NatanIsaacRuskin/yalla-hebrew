@@ -119,7 +119,7 @@ Return JSON { "correct":boolean,"correction":"natural Hebrew version of the lear
      if(r.correct)award(10)
      input.value='';status.textContent='';render()
    }catch{
-     status.textContent='AI unavailable. Check the server key or connection. Your reply is still here.'
+     status.textContent='AI unavailable. Check Profile pairing and your connection. Your reply is still here.'
    }finally{send.disabled=restart.disabled=input.readOnly=false}
  }
 }

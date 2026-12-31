@@ -507,6 +507,7 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
      temple(page,state,cards,locked,sets,course,start)
    }else if(mode==='more'){
      screen('Profile','Your Hebrew')
+     window.yallaProfile?.(page,el,btn)
      page.append(btn('Feed settings',settings,'list'),btn('Saved',()=>start('saved'),'list'))
      const search=el('input')
      search.placeholder='Search English or Hebrew'
