@@ -1,3 +1,4 @@
+import {tutorMessage} from './writing.js'
 import {path,tenses} from './course.js'
 const openings=[
  ['היי! אני בבית קפה. מה אתה רוצה לשתות?','Hi! I’m at a café. What would you like to drink?'],
@@ -118,8 +119,8 @@ Return JSON { "correct":boolean,"correction":"natural Hebrew version of the lear
      localStorage.setItem(key,JSON.stringify(turns))
      if(r.correct)award(10)
      input.value='';status.textContent='';render()
-   }catch{
-     status.textContent='AI unavailable. Check Profile pairing and your connection. Your reply is still here.'
+   }catch(e){
+     status.textContent=tutorMessage(e)+' Your reply is still here.'
    }finally{send.disabled=restart.disabled=input.readOnly=false}
  }
 }

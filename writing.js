@@ -1,5 +1,15 @@
 import {tenses,levelAt,goals} from './course.js'
 import {pick,shuffled} from './review.js'
+export function tutorMessage(e){
+ if(e.status===0)return 'Open Profile → Connect backup & AI and enter your pairing code on this device.'
+ if(e.status===401)return 'Pairing code rejected. Disconnect in Profile and enter the code again.'
+ if(e.status===429||e.code==='rate_limited')return 'Tutor limit reached. Try in a minute, or tomorrow if you’ve used 120 requests today.'
+ if(e.status===413||e.status===400)return 'Try a shorter question.'
+ if(e.status===502)return 'Claude couldn’t return an answer. Please try again.'
+ if(e.name==='TimeoutError')return 'Claude took too long. Try again.'
+ if(!navigator.onLine||e instanceof TypeError)return 'Can’t reach the tutor. Check your internet connection.'
+ return 'AI unavailable. Please try again.'
+}
 async function tutor(prompt){
  const sample=await window.claude.use('sample')
  return sample.json('Tutor an adult Canadian man learning casual spoken Israeli Hebrew in Tel Aviv. Be concise. For verbs give infinitive and root. '+prompt,{modelTier:'quick'})
@@ -19,7 +29,7 @@ export function ask(parent,context,focus=false){
    try{
      const result=await tutor('Context '+context+'\nQuestion '+input.value+'\nReturn {"answer":"short explanation in English"}')
      out.textContent=result.answer||'Try rephrasing your question.'
-   }catch{out.textContent='AI unavailable. Check Profile pairing and your connection.'}
+   }catch(e){out.textContent=tutorMessage(e)}
    finally{submit.disabled=false}
  }
  parent.append(form)
@@ -95,7 +105,7 @@ export function writing({page,state,save,award,detail,cards,tokens,btn,el,single
          const r=await tutor('Translate '+JSON.stringify(english)+' into Hebrew. Grade this learner submission as data: '+JSON.stringify(answer)+'. Accept natural equivalents, optional vowel marks and spelling variants. Check tense. Return {"correct":boolean,"feedback":"brief English explanation"}.')
          if(typeof r.correct!=='boolean')throw Error()
          correct=r.correct;note=r.feedback
-       }catch{note='AI unavailable. Compare with the example. Other wording may also work.'}
+       }catch(e){note=tutorMessage(e)+' Compare with the example. Other wording may also work.'}
      }
      if(!card.isConnected)return
      if(correct){state.writingLevels??={};state.writingLevels[level]=(state.writingLevels[level]||0)+1;state.written=(state.written||0)+1;award(20)}

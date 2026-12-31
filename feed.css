@@ -1,14 +1,15 @@
 *{box-sizing:border-box}
-:root{color-scheme:dark;--mint:#6df3c2;--dim:#a4b0c6;--top:calc(56px + env(safe-area-inset-top));--bottom:calc(68px + env(safe-area-inset-bottom));font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#050812;color:#f5f8ff}
-body{margin:0}
-main{max-width:510px;margin:auto;background:#0b101b;position:relative;height:100dvh;overflow:hidden}
+:root{color-scheme:dark;--mint:#6df3c2;--dim:#a4b0c6;--top:calc(56px + env(safe-area-inset-top));--bottom:calc(64px + env(safe-area-inset-bottom));font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#050812;color:#f5f8ff}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+@media(max-width:510px){html,body{background:#0b101b}}
+main{max-width:510px;margin:0 auto;background:#0b101b;position:fixed;inset:0;overflow:hidden}
 header,nav{position:absolute;left:0;right:0;display:flex;align-items:center;z-index:2}
-header{height:var(--top);padding:env(safe-area-inset-top) 6% 0;justify-content:space-between;background:#101929}
+header{height:var(--top);padding:env(safe-area-inset-top) 6% 0;justify-content:space-between;background:linear-gradient(#101929,#111d2def)}
 strong{font-size:29px;letter-spacing:-1.6px;font-weight:900;font-style:italic}
 strong span,#stats b,.active,.label,.good{color:var(--mint)}
 #stats{font-size:13px;font-weight:600;display:flex;gap:15px;align-items:center}
 #stats b{font-size:15px}
-nav{height:var(--bottom);bottom:0;border-top:1px solid #ffffff14;background:#0b101b;padding-bottom:env(safe-area-inset-bottom)}
+nav{height:var(--bottom);bottom:0;border-top:1px solid #ffffff14;background:#0b101b;padding-bottom:max(0px,calc(env(safe-area-inset-bottom) - 7px))}
 button,a{color:inherit;background:none;border:none;font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;text-decoration:none;padding:0}
 button:active:not(:disabled){transform:scale(.97)}
 nav>*{flex:1;text-align:center;font-size:11px;font-weight:600;color:var(--dim);padding:8px}

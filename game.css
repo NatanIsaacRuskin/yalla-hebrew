@@ -196,3 +196,23 @@ nav button:focus-visible{outline:2px solid var(--mint);outline-offset:-4px;borde
 #page .practice-menu .list:first-of-type small{color:#b9e4db}
 #page summary{cursor:pointer;line-height:1.6}
 .cloud-profile .action,.cloud-profile .tile{width:100%;margin:8px 0}.cloud-profile .link{width:100%}
+#stats span{color:#bdcce0;font-weight:500}
+#stats b{background:#193936;border:1px solid #306059;padding:5px 10px;border-radius:20px;font-size:14px}
+nav button.active{position:relative}
+nav button.active::before{content:"";position:absolute;top:0;left:32%;right:32%;height:2px;border-radius:2px;background:var(--mint);box-shadow:0 2px 12px #6df3c269}
+#stream [data-game=meaning]{
+ background:radial-gradient(ellipse 85% 40% at 10% 24%,#23505285,transparent),
+ radial-gradient(ellipse 90% 48% at 95% 32%,#3b416980,transparent),
+ linear-gradient(#101929,#101c2b 45%,#0b101b 87%)
+}
+#stream [data-game=meaning] .hero{padding-top:24px}
+#stream [data-game=meaning] .label{padding:7px 14px;border:1px solid #76e9d138;background:#11312f80;border-radius:30px;letter-spacing:1.5px}
+#stream [data-game=meaning] .option:not(.yes,.no){background:linear-gradient(105deg,#1b2b40,#182337);border-color:#354861}
+#stream [data-game=meaning] .option:not(.yes,.no) i{background:#2a3f58;color:#d3e5ff;border-radius:50%}
+#stream [data-game=meaning] .controls{gap:clamp(7px,1.4dvh,14px)}
+#stream [data-game=meaning] .feedback:empty{min-height:12px}
+#stream [data-game=meaning] .next{min-height:44px;margin-bottom:1dvh}
+@media(min-height:740px){
+ #stream [data-game=meaning] .option{min-height:7.1dvh}
+ [data-reading=tap] [data-game=meaning] .prompt:not(.pronounced)::after{content:'Tap for pronunciation';display:block;margin-top:18px;color:#bdcddd;font-size:13px}
+}

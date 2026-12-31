@@ -11,10 +11,10 @@
    if(node)node.textContent=text
  }
  async function send(path,body,code=token){
-   if(!code)throw Error('Pair under Profile first.')
+   if(!code)throw Object.assign(Error('Pair under Profile first.'),{status:0})
    const r=await fetch('https://yalla-private.yalla-hebrew.workers.dev/'+path,{
      method:'POST',headers:{Authorization:'Bearer '+code,'Content-Type':'application/json'},
-     body:JSON.stringify(body),redirect:'error',credentials:'omit',signal:AbortSignal.timeout(30000)
+     body:JSON.stringify(body),redirect:'error',credentials:'omit',signal:AbortSignal.timeout?.(30000)
    })
    if(!r.ok)throw Object.assign(Error('Request failed'),{status:r.status})
    return r.json()
@@ -54,7 +54,7 @@
      panel.replaceChildren(el('b',token?'Cloud backup & AI':'Connect backup & AI'),note)
      const code=el('input')
      code.type='password';code.placeholder='Private pairing code';code.autocomplete='off'
-     code.autocapitalize='none';code.spellcheck=false
+     code.autocapitalize='none';code.spellcheck=false;code.autocorrect='off'
      async function connect(){
        if(busy)return
        busy=true
@@ -89,7 +89,7 @@
        if(token&&!conflict)sync()
      }
      if(!token){
-       panel.append(code,btn('Connect',connect,'action'))
+       panel.append(el('small','Paste the private code from your Mac here to enable Claude and back up your progress.'),code,btn('Connect',connect,'action'))
      }else{
        panel.append(btn('Check cloud copy',connect,'tile'),btn('Disconnect',()=>{
          if(busy)return
