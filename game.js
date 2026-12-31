@@ -1,3 +1,4 @@
+import {songs} from './songs.js'
 import {releaseInfo} from './updates.js'
 import {familyGame} from './families.js'
 import {hunt} from './hunt.js'
@@ -38,7 +39,8 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
  function close(){sheet.hidden=true;content.replaceChildren()}
  $('#close').onclick=close
  document.addEventListener('keydown',e=>{if(e.key==='Escape')close()})
- function reset(){rootRound=0;stopAudio();close();page.classList.remove('writer');page.hidden=true;page.replaceChildren();stream.hidden=false}
+ let stopSong
+ function reset(){stopSong?.();stopSong=null;rootRound=0;stopAudio();close();page.classList.remove('writer');page.hidden=true;page.replaceChildren();stream.hidden=false}
  function screen(title,sub){
    stream.hidden=true;page.hidden=false;page.scrollTop=0
    page.replaceChildren(el('div',sub,'label'),el('h2',title))
@@ -554,6 +556,7 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
      const body=el('div','','mode-body')
      const tabs=['Read','Listen','Write','Convo']
      function change(tab){
+       stopSong?.();stopSong=null
        switcher.replaceChildren(...tabs.map(t=>btn(t,()=>change(t),t===tab?'on':'link')))
        body.replaceChildren()
        body.className='mode-body'
@@ -572,6 +575,7 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
            row.append(copy,el('span','›'))
            body.append(row)
          }
+         if(!read)body.append(btn('Songs',()=>{stopSong=songs(body,el,btn,()=>change('Listen'))},'list'))
        }
        state.practiceTab=tab;save()
      }
