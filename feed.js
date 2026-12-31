@@ -1,0 +1,446 @@
+import {storyDeck} from './stories.js'
+import {gaps} from './listen.js'
+import {families} from './families.js'
+import {scenes} from './hunt.js'
+import {passages} from './context.js'
+import {prepare,wordSets,curriculum,goals,tenses} from './course.js'
+import {review,pick,shuffled,choose} from './review.js'
+const stream=document.querySelector('#stream')
+const stats=document.querySelector('#stats')
+import {game} from './game.js'
+const bookmark='<svg><path d="M5 4q0-1 1-1h12q1 0 1 1v17l-7-5-7 5z"/></svg>'
+const db=await window.claude.use('db')
+const doc=db.doc('data/users/local/progress')
+const data=(await doc.get()).data()||{}
+const stars=data.stars||{}, progress=data.words||{}
+const state=JSON.parse(localStorage.getItem('yalla-fresh-v1')||'null')||{reviews:{},xp:0,best:0}
+state.production??={}
+state.dictation??={}
+state.sentences??={}
+state.roots??={}
+const track=type=>type==='roots'?state.roots:type==='transfer'?state.sentences:type==='dictation'?state.dictation:type==='produce'?state.production:state.reviews
+const save=()=>localStorage.setItem('yalla-fresh-v1',JSON.stringify(state))
+const cards=await fetch('data/cards.json').then(r=>r.json())
+prepare(cards)
+const trees=families(cards)
+const sets=wordSets(cards)
+const locked=c=>c.ids.every(id=>progress[id]?.lk||progress[id]?.s>=3)
+const activeLevel=()=>curriculum(state,sets,locked)
+let short,pools,stage
+function updateCourse(){
+ const level=activeLevel()
+ if(stage===level)return
+ stage=level
+ short=cards.filter(c=>c.level<=stage).filter(c=>c.he.length<24&&c.en.length<=34)
+pools={
+  roots:trees.filter(f=>f.base.level<=stage||f.base.id==='rats.run').flatMap(f=>f.nodes),
+  hunt:short.filter(c=>scenes.some(s=>s.level<=stage&&s.id===c.id)),
+  context:short.filter(c=>passages.some(p=>p.level<=stage&&p.id===c.id)),
+  meaning:short,
+  produce:short,
+  gender:short.filter(c=>c.gender&&!c.gender.includes('·')),
+  flip:short,
+  match:short.filter(c=>c.en.length<=16&&c.he.length<=16),
+  verb:short.filter(c=>c.forms),
+  sentence:short.filter(c=>c.sentence[0].length<49&&c.sentence[2].length<65&&c.tokens.every(Boolean)),
+  build:short.filter(c=>c.tokens.length>=3&&c.tokens.length<=6&&c.sentence[0].length<39&&c.sentence[2].length<50&&!/[,:;]/.test(c.sentence[0])),
+  word:short.filter(c=>c.sentence[0].length<44&&c.sentence[2].length<55)
+}
+ pools.transfer=pools.context
+ pools.dictation=pools.context.filter(c=>passages.find(p=>p.id===c.id).audio).concat(gaps.filter(g=>g.level<=stage))
+}
+updateCourse()
+const labels={roots:'Root trees',hunt:'Clue hunt',dictation:'Listen & fill',transfer:'Use it again',produce:'English → Hebrew',listen:'Listening',context:'From context',focus:'Set practice',story:'Short stories',grammar:'Grammar lesson',write:'Write in Hebrew',gender:'Which gender?',meaning:'Pick the meaning',flip:'Flashcard',match:'Match four pairs',sentence:'Tap a word',word:'Word break',build:'Build the sentence'}
+const mix=['roots','hunt','produce','transfer','dictation','listen','context','context','focus','story','grammar','write','story','meaning','meaning','verb','flip','match','gender','build','sentence','word','verb','flip']
+if(state.types&&!state.contextAdded&&mix.filter(t=>t!=='context'&&t!=='listen').every(t=>state.types.includes(t)))state.types.push('context')
+state.contextAdded=true
+if(state.types&&mix.every(t=>t==='focus'||state.types.includes(t))&&!state.types.includes('focus')&&!state.focusMigrated){
+ state.types.push('focus')
+}
+state.focusMigrated=true
+save()
+const history=[],types=[]
+let mode,current,combo,queue=[],lastIndex=0
+const today=()=>new Date().toLocaleDateString('en-CA')
+function counters(){
+ if(state.day!==today()){state.day=today();state.count=0}
+ updateCourse()
+ stats.innerHTML=
+ '<span>'+state.count+' today</span><b>ϟ '+state.xp+' XP</b>'
+}
+const button=(text,cls,fn)=>{
+ const b=document.createElement('button')
+ b.className=cls
+ b.textContent=text
+ b.onclick=fn
+ return b
+}
+let turn=0,sessionType
+function schedule(word,right,source){
+ const stats=track(source)
+ stats[word.id]=review(stats[word.id],right,Date.now())
+ if(mode!=='feed')return
+ queue=queue.filter(p=>!p.retry||p.card.id!==word.id||track(p.type)!==stats)
+ const enabled=type=>sessionType?sessionType===type:state.types?state.types.includes(type):type!=='dictation'&&type!=='listen'
+ const follow=source==='context'?['transfer','dictation','produce']:['produce','dictation','transfer']
+ if(right){
+   if(['context','hunt','transfer','dictation'].includes(source)){
+     const options=follow.filter(t=>t!==source&&enabled(t)&&pools[t].includes(word)
+       &&!(track(t)[word.id]?.due>Date.now())&&!queue.some(p=>p.type===t&&p.card===word))
+     // Prefer an untried skill, then the one waiting longest.
+     options.sort((a,b)=>(track(a)[word.id]?.due||0)-(track(b)[word.id]?.due||0))
+     if(options.length)queue.splice(5+Math.floor(Math.random()*4),0,{type:options[0],card:word,retry:true})
+   }
+   return
+ }
+ const retry=[source==='meaning'?'flip':source,source].find(t=>enabled(t)&&pools[t]?.includes(word))
+ if(retry)queue.splice(3+Math.floor(Math.random()*4),0,{type:retry,card:word,retry:true})
+}
+const nextStory=storyDeck()
+function plan(){
+ const previous=types.at(-1)
+ const enabled=sessionType?[sessionType]:mix.filter(t=>state.types?state.types.includes(t):!['listen','dictation'].includes(t))
+ const slot=turn++%10
+ if(slot===2&&!sessionType){
+   const due=dueCards().find(p=>enabled.includes(p.type)&&p.type!==previous&&
+     !history.slice(-4).includes(p.card.id)&&!queue.some(q=>q.card===p.card))
+   if(due){
+     history.push(due.card.id)
+     types.push(due.type)
+     return due
+   }
+ }
+ const scheduled=['hunt','focus',null,'context','grammar','roots','focus','hunt',null,'focus'][slot]
+ const free=enabled.filter(t=>t!=='focus'&&t!=='grammar'&&t!==previous)
+ const type=enabled.includes(scheduled)&&previous!==scheduled?scheduled:pick(free)||pick(enabled.filter(t=>t!==previous))||enabled[0]
+ types.push(type)
+ if(types.length>3)types.shift()
+ if(type==='story'){
+   const card=nextStory(stage,history.slice(-12))
+   if(card.id){history.push(card.id);if(history.length>30)history.shift()}
+   return {type,card}
+ }
+ if(['listen','focus','grammar','write'].includes(type))return {type}
+ let card
+ if(type==='roots'){
+   const last=history.map(id=>pools.roots.find(n=>n.id===id)).filter(Boolean).at(-1)
+   const pool=pools.roots.filter(n=>n.family!==last?.family)
+   const familiar=pool.filter(n=>locked(n.family.base)||state.production[n.family.base.id]?.reps)
+   card=sessionType&&turn===1&&!Object.keys(state.roots).length?pools.roots[1]:
+     choose(familiar.length&&Math.random()<.5?familiar:pool,history,stars,progress,state.roots)
+ }else{
+   const recent=history.slice(-12)
+   const pool=pools[type].filter(c=>!recent.includes(c.id)&&
+     (!c.human||!recent.some(id=>id.startsWith(c.id.slice(0,-1)))))
+   card=choose(pool.length?pool:pools[type],history,stars,progress,track(type))
+ }
+ history.push(card.id)
+ if(history.length>30)history.shift()
+ return {type,card}
+}
+function spacedGroup(card){
+ const list=[card]
+ while(list.length<4){
+   const candidates=pools.match.filter(c=>list.every(a=>a.key!==c.key&&a.he!==c.he&&a.en!==c.en))
+   if(!candidates.length)break
+   list.push(choose(candidates,history,stars,progress,state.reviews))
+ }
+ return list
+}
+function unique(card,pool,count){
+ const list=[card]
+ for(const c of shuffled(pool)){
+   if(list.every(a=>a.key!==c.key&&a.he!==c.he&&a.en!==c.en))list.push(c)
+   if(list.length===count)break
+ }
+ return list
+}
+function details(c){
+ return '<div class="details"><b dir="rtl" lang="he">'+c.sentence[0]+'</b><span class="tr">'+c.sentence[1]+'</span>'+c.sentence[2]+'</div>'
+}
+function face(c){
+ return '<h1 dir="rtl" lang="he" '+(c.he.length>14?'style="font-size:clamp(30px,10vw,50px)"':'')+'>'+c.he+'</h1><div class="tr">'+c.tr+'</div>'
+}
+function show({card:c,type,group,onMatched,existing}){
+ if(type==='focus')return ui.focusCard()
+ if(['roots','hunt','transfer','dictation','listen','story','grammar','write','context'].includes(type))return ui.learningCard(type,c)
+ const slide=existing||document.createElement('article')
+ slide.dataset.game=type
+ if(['build','match','sentence','word'].includes(type))slide.className='compact'
+ slide.innerHTML='<div class="hero"><div class="label"></div><div class="prompt"></div></div><div class="controls"></div><div class="feedback" aria-live="polite"></div>'
+ const find=s=>slide.querySelector('.'+s)
+ const prompt=find('prompt'),controls=find('controls'),feedback=find('feedback')
+ const label=find('label')
+ label.textContent=labels[type]||''
+ prompt.innerHTML=face(c)
+ let done=false
+ const mark=button('','save',async()=>{
+   stars[c.key]=!stars[c.key]
+   updateMark()
+   await doc.update({stars:{[c.key]:stars[c.key]}})
+ })
+ mark.innerHTML=bookmark
+ function updateMark(){
+   mark.classList.toggle('active',!!stars[c.key])
+   mark.setAttribute('aria-label',stars[c.key]?'Remove from saved':'Save word')
+   mark.setAttribute('aria-pressed',!!stars[c.key])
+ }
+ slide.updateMark=updateMark
+ updateMark()
+ if(type!=='match')find('hero').append(mark)
+ const next=button('↑   Swipe up for next','next',()=>{
+slide.nextElementSibling?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+ })
+ slide.append(next)
+ if(mode==='practice')next.hidden=true
+ const root=[c.gender.replace(' · feminine form below',''),c.root].filter(Boolean).join(' · ')
+ function grade(correct,explain='',answers=[[c,correct]]){
+   if(done)return
+   done=true
+   counters()
+   state.count++
+   if(correct!==null){
+     combo=correct?combo+1:0
+     const points=correct&&type!=='match'?10+Math.min(5,combo-1):0
+     state.xp+=points
+     for(const [word,right] of answers){
+       schedule(word,right,type)
+     }
+     feedback.innerHTML=type==='match'?'<b class="good">'+explain+'</b>':(correct?'<b class="good">Correct · +'+points+' XP'+(combo>1?' · '+combo+' in a row':'')+'</b>':'<b style="color:#ff9ca8">Keep practicing</b>')+'<span>'+explain+'</span>'
+   }
+   counters()
+   save()
+   next.hidden=false
+ }
+ slide.leave=()=>{if(type==='word'||type==='sentence')grade(null)}
+ function options(values,right,explain,he=false){
+   const buttons=shuffled(values).map((v,i)=>{
+     const b=button('','option',()=>{
+       if(done)return
+       buttons.forEach((btn,j)=>{
+         btn.disabled=true
+         if(btn.value===right)btn.classList.add('yes')
+         else if(btn===b)btn.classList.add('no')
+         btn.firstChild.textContent=btn.value===right?'✓':btn===b?'×':'ABCD'[j]
+       })
+       grade(v===right,explain)
+     })
+     b.value=v
+     b.innerHTML='<i>'+'ABCD'[i]+'</i><span '+(he?'lang="he" dir="rtl"':'')+'>'+v+'</span>'
+     return b
+   })
+   controls.append(...buttons)
+ }
+ if(type==='produce'){
+   prompt.replaceChildren()
+   const title=document.createElement('h2')
+   title.textContent=c.en
+   prompt.append(title)
+   const input=document.createElement('input')
+   input.dir='rtl';input.lang='he';input.autocomplete='off';input.placeholder='…'
+   const reveal=button('Reveal Hebrew','action',()=>{
+     const guess=input.value.trim()
+     const normalize=s=>s.replace(/[^א-ת]/g,'')
+     const exact=guess&&normalize(guess)===normalize(c.he)
+     controls.innerHTML='<div class="details"><b lang="he">'+c.he+'</b><span class="tr">'+c.tr+'</span>'+root+'</div>'
+     if(guess){
+       const line=document.createElement('small')
+       line.textContent='You wrote '+guess
+       controls.prepend(line)
+     }
+     if(guess)grade(exact)
+     else{
+       const row=document.createElement('div')
+       row.className='row'
+       const rate=right=>{row.remove();grade(right)}
+       row.append(button('Missed it','tile',()=>rate(false)),button('Knew it','action',()=>rate(true)))
+       controls.append(row)
+     }
+   })
+   input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)reveal.click()}
+   input.oninput=()=>reveal.textContent=input.value.trim()?'Check Hebrew':'Reveal Hebrew'
+   controls.append(input,reveal)
+ }else if(type==='meaning'){
+   const same=short.filter(a=>a.cat===c.cat)
+   options(unique(c,same.length>=6?same:short,4).map(a=>a.en),c.en,root)
+ }else if(type==='gender'){
+   prompt.innerHTML+='<p>'+c.en+'</p>'
+   options(['Masculine','Feminine'],c.gender.startsWith('f')?'Feminine':'Masculine',root)
+ }else if(type==='verb'){
+   const tense=pick(tenses(goals[stage-1])),forms=tense==='Present'?c.present:c.forms[tense==='Past'?1:2]
+   const i=pick([0,1,2,3])
+   const people=tense==='Present'?['He','She','They (m)','They (f)']:['I','He','She','They']
+   label.textContent=people[i]+' · '+tense
+   prompt.innerHTML+='<p>'+c.en+'</p>'
+   const other=shuffled([...new Set(forms)].filter(f=>f!==forms[i]))
+   options([forms[i],...other.slice(0,2)],forms[i],root,true)
+ }else if(type==='flip'){
+   controls.append(button('Tap to reveal','action',()=>{
+     controls.innerHTML='<div class="details"><b>'+c.en+'</b>'+root+'</div>'+details(c)+'<div class="row"></div>'
+     const rate=v=>{if(!done){find('row').remove();grade(v);const r=state.reviews[c.id];feedback.append(' · Next review in '+(r.days?r.days+'d':'1 min'))}}
+     find('row').append(button('← Missed','option',()=>rate(false)),button('Knew it →','action',()=>rate(true)))
+     let start
+     slide.ontouchstart=e=>{start=e.touches[0]}
+     slide.ontouchend=e=>{
+       const end=e.changedTouches[0],dx=end.clientX-start.clientX
+       if(Math.abs(dx)>65&&Math.abs(dx)>2*Math.abs(end.clientY-start.clientY))rate(dx>0)
+     }
+   }))
+ }else if(type==='word'){
+   const forms=c.forms
+   controls.innerHTML='<div class="details"><b>'+c.en+'</b>'+root+'</div>'+details(c)
+   if(forms)controls.innerHTML+='<div class="details">He · '+tenses(goals[stage-1]).join(' / ')+'<b>'+[forms[0],forms[1][1],forms[2][1]].slice(0,stage).map(f=>'<bdi>'+f+'</bdi>').join(' · ')+'</b></div>'
+ }else if(type==='sentence'){
+   prompt.innerHTML='<div class="reading" lang="he" dir="rtl"></div>'
+   c.sentence[0].split(/\s+/).forEach((word,i)=>{
+     const t=c.tokens[i]
+     find('reading').append(button(word,'',()=>{ui.lookup(word,c,t)}),' ')
+   })
+   controls.append(button('Reveal translation','action',()=>{
+     controls.innerHTML='<div class="details"><span class="tr">'+c.sentence[1]+'</span><b>'+c.sentence[2]+'</b>'+c.he+' · '+root+'</div>'
+   }))
+ }else if(type==='build'){
+   prompt.innerHTML='<h2>'+c.sentence[2]+'</h2>'
+   const words=c.sentence[0].replace(/[.!?]/g,'').trim().split(/\s+/)
+   controls.innerHTML='<div class="answer" dir="rtl" lang="he"></div><div class="tiles" dir="rtl"></div>'
+   const chosen=[]
+   const undo=button('Undo','tile',()=>{
+     if(!done&&chosen.length){chosen.pop().disabled=false;paint()}
+   })
+   const paint=()=>find('answer').textContent=chosen.map(b=>b.textContent).join(' ')
+   for(const word of shuffled(words)){
+     const b=button(word,'tile',()=>{
+       if(done)return
+       chosen.push(b)
+       b.disabled=true
+       paint()
+       if(chosen.length===words.length){
+         const ok=find('answer').textContent===words.join(' ')
+         controls.innerHTML=details(c)
+         grade(ok,c.he+' · '+root)
+         if(!ok)feedback.firstChild.textContent='Target word order'
+       }
+     })
+     find('tiles').append(b)
+   }
+   controls.append(undo)
+   feedback.textContent='Recreate the Word Bank example'
+ }else if(type==='match'){
+   group=group||spacedGroup(c)
+   const missed=new Set()
+   prompt.innerHTML='<h2>0 / '+group.length+'</h2>'
+   let first=null,pairs=0
+   const columns=[shuffled(group),shuffled(group)]
+   controls.classList.add('pairs')
+   for(let i=0;i<group.length;i++)columns.forEach((col,side)=>{
+     const word=col[i]
+     const b=button(side?word.en:word.he,'tile',()=>{
+       if(!first||first.side===side){
+         first?.b.classList.remove('selected')
+         first={b,word,side}
+         b.classList.add('selected')
+         return
+       }
+       first.b.classList.remove('selected')
+       const ok=first.word===word
+       for(const el of [first.b,b]){
+         if(ok){el.disabled=true;el.classList.add('yes')}
+         else{el.classList.add('no');setTimeout(()=>el.classList.remove('no'),350)}
+       }
+       if(ok){
+         prompt.innerHTML='<h2>'+(++pairs)+' / '+group.length+'</h2>'
+         feedback.textContent=word.root
+         ui.award(10)
+         feedback.textContent=word.he+' · '+word.root+' · +10 XP'
+         if(pairs===group.length){
+           grade(!missed.size,'All pairs matched · +'+pairs*10+' XP',group.map(a=>[a,!missed.has(a)]))
+           if(onMatched)onMatched(next)
+           else if(mode==='practice')ui.afterMatch(next)
+         }
+       }else{missed.add(word);missed.add(first.word)}
+       first=null
+     })
+     if(!side)b.lang='he'
+     controls.append(b)
+   })
+ }
+ ui.attach(slide,c,type)
+ if(!existing)stream.append(slide)
+ return slide
+}
+function fill(){
+ while(queue.length<20)queue.push(plan())
+ while(stream.children.length<lastIndex+4&&queue.length)show(queue.shift())
+}
+function scroll(){
+ if(stream.hidden||mode==='practice'||!current)return
+ const index=stream.clientHeight>610?Math.round(stream.scrollTop/stream.clientHeight):
+   [...stream.children].findIndex(el=>el.getBoundingClientRect().bottom>stream.clientHeight/2)
+ const target=stream.children[index]
+ if(!target||target===current)return
+ current.leave?.()
+ current=target
+ current.updateMark?.()
+ current.activate?.()
+ lastIndex=index
+ if(mode==='feed')fill()
+}
+stream.addEventListener('scroll',scroll,{passive:true})
+stream.addEventListener('scrollend',()=>{
+ scroll()
+ if(mode!=='feed'||lastIndex<12||!current)return
+ const anchor=current.getBoundingClientRect().top
+ while(lastIndex>3){stream.firstChild.dispose?.();stream.firstChild.remove();lastIndex--}
+ stream.scrollTop+=current.getBoundingClientRect().top-anchor
+})
+function message(title,body,action,fn){
+ const slide=document.createElement('article')
+ slide.innerHTML='<div class="hero"><h2>'+title+'</h2><p>'+body+'</p></div><div class="controls"></div>'
+ slide.lastChild.append(button(action,'action',fn))
+ stream.append(slide)
+}
+function dueCards(){
+ const now=Date.now()
+ return ['roots','produce','transfer','dictation','flip'].flatMap(type=>pools[type].filter(c=>track(type)[c.id]?.due<=now)
+   .map(card=>({type,card,due:track(type)[card.id].due}))).sort((a,b)=>a.due-b.due)
+}
+function start(which,target){
+ sessionType=which==="feed"?target:null
+ mode=which
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.mode===(mode==='grammar'?'more':mode)))
+ current=null
+ for(const child of stream.children)child.dispose?.()
+ ui.reset()
+ stream.replaceChildren()
+ turn=combo=lastIndex=0
+ queue=[]
+ counters()
+ if(ui.open(mode,target))return
+ if(mode==='due'){
+   const due=dueCards()
+   for(const [i,task] of due.slice(0,20).entries()){
+     const slide=show(task)
+     slide.querySelector('.label').textContent=labels[task.type]+' · '+(i+1)+' / '+Math.min(due.length,20)
+   }
+   if(due.length)message('End of batch','Skipped cards stay due. Missed words return in a minute.','Check due cards',()=>start('due'))
+   else message('No cards due','Practice in the feed to build your review deck.','Back to feed',()=>start('feed'))
+   current=stream.firstChild
+   current.activate?.()
+ }else if(mode==='saved'){
+   cards.filter(c=>c.level<=stage&&stars[c.key]).forEach(card=>show({card,type:'word'}))
+   if(!stream.children.length)message('Save a word','Tap the bookmark on a challenge to review it here.','Back to feed',()=>start('feed'))
+   else message('All caught up','Your saved words stay here.','Back to feed',()=>start('feed'))
+   current=stream.firstChild
+ }else{
+   const card=(state.count||history.length)?choose(short,history,stars,progress,state.reviews):cards.find(c=>c.id==='makh-lit.decide')
+   history.push(card.id)
+   types.push('meaning')
+   current=show(sessionType||state.types?.length?plan():{type:'meaning',card})
+   current.activate?.()
+   fill()
+ }
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>start(b.dataset.mode))
+const ui=game({trees,dueCards,schedule,sets,locked,activeLevel,state,save,counters,cards,data,progress,stars,doc,start,stream,button,show,labels,mix})
+start('feed')
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')

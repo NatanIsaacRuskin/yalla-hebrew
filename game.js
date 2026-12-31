@@ -1,0 +1,563 @@
+import {familyGame} from './families.js'
+import {hunt} from './hunt.js'
+import {adaptiveCard} from './adaptive.js'
+import {exercise} from './practice.js'
+import {soundControls,listening,stopAudio} from './listen.js'
+import {contextCard,passages} from './context.js'
+import {glossary} from './stories.js'
+import {conversation} from './conversation.js'
+import {goals,lessonsAt,path,checkpoint,coreLessons} from './course.js'
+import {shuffled,pick,review} from './review.js'
+import {writing,ask} from './writing.js'
+import {temple} from './temple.js'
+const clean=s=>s.replace(/[^א-ת]/g,'')
+const $=s=>document.querySelector(s)
+const page=$('#page'),sheet=$('#sheet'),content=$('#content')
+const el=(tag,text='',cls='')=>{
+ const node=document.createElement(tag)
+ node.textContent=text
+ node.className=cls
+ return node
+}
+const load=name=>fetch('data/'+name+'.json').then(r=>r.json())
+const [dictionary,course]=await Promise.all([load('dictionary'),load('lessons')])
+export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save,counters,cards,data,progress,stars,doc,start,stream,button,show,labels,mix}){
+ const hooks=data.hooks||{}
+ const setReading=()=>document.documentElement.dataset.reading=state.reading||'tap'
+ setReading()
+ state.recalls??={}
+ const award=n=>{state.xp+=n;save();counters()}
+ const index=new Map()
+ for(const c of cards){
+   const table=el('div')
+   table.innerHTML=c.table
+   for(const form of table.querySelectorAll('.he'))if(!index.has(clean(form.textContent)))index.set(clean(form.textContent),c)
+ }
+ for(const c of cards)for(const name of [c.he,c.key])index.set(clean(name),c)
+ function close(){sheet.hidden=true;content.replaceChildren()}
+ $('#close').onclick=close
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')close()})
+ function reset(){rootRound=0;stopAudio();close();page.classList.remove('writer');page.hidden=true;page.replaceChildren();stream.hidden=false}
+ function screen(title,sub){
+   stream.hidden=true;page.hidden=false;page.scrollTop=0
+   page.replaceChildren(el('div',sub,'label'),el('h2',title))
+ }
+ const btn=(text,fn,cls='tile')=>button(text,cls,fn)
+ function tokens(node,context){
+   const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT)
+   const nodes=[]
+   while(walker.nextNode())nodes.push(walker.currentNode)
+   for(const n of nodes){
+     if(n.parentElement.closest('button,textarea'))continue
+     n.replaceWith(...n.data.split(/([א-ת֑-ׇ]+)/g).map((part,i)=>i%2?btn(part,()=>lookup(part,context),'token'):part))
+   }
+ }
+ function lookup(word,context,t){
+   const key=clean(word)
+   t=t||dictionary[key]||(glossary[key]?{e:glossary[key]}:null)
+   const c=[key,clean(t?.p||''),clean(key.replace(/^[ובלהכשמ]/,''))].map(k=>index.get(k)).find(Boolean)
+   detail(c,word,t,context)
+ }
+ function detail(c,word='',t=null,context){
+   sheet.hidden=false
+   content.replaceChildren()
+   if(word){
+     content.append(el('h2',word),el('p',[state.reading==='off'?'':t?.t,t?.e,t?.parts,t?.root].filter(Boolean).join(' · ')||c?.en||'No local entry for this form.'))
+   }
+   if(c){
+     const title=el('div','','entry')
+     title.append(el('h2',c.he),el('span',c.tr,'tr'),el('h3',c.en),el('p',[c.gender.replace(' · feminine form below',''),c.root].filter(Boolean).join(' · ')))
+     const example=el('div','','panel')
+     example.append(el('h3',c.sentence[0]),el('small',c.sentence[1],'tr'),el('p',c.sentence[2]))
+     tokens(example,c)
+     const forms=el('div')
+     forms.innerHTML=c.table
+     for(const row of forms.querySelectorAll('.forms')){
+       const label=row.querySelector('.flabel')?.textContent
+       if(label==='Future tense'&&activeLevel()<3||label==='Past tense'&&activeLevel()<2)row.remove()
+     }
+     if(c.level>activeLevel())example.hidden=true
+     const hook=el('textarea')
+     hook.placeholder='Your memory hook'
+     hook.value=hooks[c.key]||c.hook
+     const store=btn('Save hook',async()=>{
+       hooks[c.key]=hook.value.trim()
+       await doc.update({hooks:{[c.key]:hooks[c.key]}})
+       store.textContent='Saved ✓'
+     })
+     hook.oninput=()=>store.textContent='Save hook'
+     const family=trees.find(f=>f.base===c)
+     if(family){
+       const panel=el('details','','panel')
+       panel.append(el('summary','Explore root · '+c.root),el('p',family.note))
+       for(const n of family.nodes)panel.append(el('h3',n.he+' · '+n.en),el('small',n.kind),el('div',n.tr,'tr'),el('p',n.line),el('small',n.translation))
+       title.append(panel)
+     }
+     content.append(title,forms,example,el('h4','Memory hook'),hook,store)
+   }
+   const info=[word,t?.e,c?.he,c?.en,c?.root,context?.sentence?.[0],context?.title].filter(Boolean).join(' • ')
+   content.prepend(btn('Ask why',()=>ask(content,info,true),'link'))
+   ask(content,info)
+   sheet.scrollTop=0
+ }
+ function attach(slide,c,type){
+   const head=slide.querySelector('h1')
+   if(head){
+     const word=btn(c.he,()=>{
+       if(document.documentElement.dataset.reading==='tap'&&!head.parentElement.classList.contains('pronounced')){
+         head.parentElement.classList.add('pronounced')
+         word.setAttribute('aria-label','Open word details')
+       }else detail(c)
+     },'token')
+     head.replaceChildren(word)
+   }
+   const inspect=btn('?',()=>detail(c),'inspect')
+   inspect.setAttribute('aria-label','Word details and Ask AI')
+   if(type!=='match')slide.querySelector('.hero').append(inspect)
+   const controls=slide.querySelector('.controls')
+   const decorate=()=>{
+     for(const node of controls.querySelectorAll('.details'))tokens(node,c)
+   }
+   decorate()
+   new MutationObserver(decorate).observe(controls,{childList:true})
+   slide.addEventListener('click',e=>{
+     const target=e.target.closest('.option,.tile')
+     if(target?.lang==='he'&&target.disabled&&type==='match')lookup(target.textContent,c)
+   },true)
+ }
+ function levels(selected,onChange){
+   const bar=el('div','','level-tabs')
+   for(const s of path.slice(0,activeLevel())){
+     const b=btn('L'+s.level,()=>onChange(s.level),s.level===selected?'on':'link')
+     b.setAttribute('aria-pressed',s.level===selected)
+     bar.append(b)
+   }
+   page.append(bar,el('h3',path[selected-1].topic))
+ }
+ let group
+ const ready=g=>g.words.every(c=>c.level<=activeLevel())
+ const mastered=c=>state.recalls[c.id]>=3
+ const count=g=>g.words.filter(mastered).length
+ function groups(selected){
+   if(typeof selected==='string')return study(sets.find(g=>g.id===selected))
+   if(typeof selected!=='number')selected=activeLevel()
+   const list=sets.filter(g=>g.level===selected)
+   screen('Learn','Level '+activeLevel())
+   const tools=el('div','','learn-tools')
+   tools.append(btn('Due reviews · '+dueCards().length,()=>start('due')),btn('Grammar',grammar),btn('Root trees',()=>start('feed','roots')),btn('Conjugation',()=>start('feed','verb')))
+   page.append(tools)
+   const menu=el('details','','panel')
+   menu.append(el('summary','Browse root families'))
+   for(const f of trees)menu.append(btn(f.base.he+' · '+f.base.en,()=>detail(f.base),'family-link'))
+   page.append(menu,el('h3','Word sets'))
+   const active=list.find(g=>g.id===state.setId&&count(g)<g.words.length)||list.find(g=>count(g)<g.words.length)||list[0]
+   const day=new Date()
+   const available=cards.filter(c=>c.level<=activeLevel())
+   const daily=available[Math.floor(Date.UTC(day.getFullYear(),day.getMonth(),day.getDate())/86400000)%available.length]
+   page.append(btn('Word of the day   ·   '+daily.he+'   ›',()=>detail(daily),'daily'),
+     btn('Practice · '+active.title,()=>adaptive(active),'action'),el('p','Try from memory first. Missed words come back with help. Tap any set to study it or choose your own drill.'))
+   levels(selected,groups)
+   list.forEach((g,i)=>{
+     const b=btn((i+1)+'.  '+g.title,()=>study(g),'list')
+     b.append(el('small',count(g)+' / '+g.words.length))
+     page.append(b)
+   })
+ }
+ function study(g){
+   group=g;state.setId=g.id;save()
+   screen(g.title,'Study')
+   page.append(btn('Adaptive practice',()=>adaptive(g),'action'))
+   page.append(btn('← All sets',()=>groups(g.level),'link'),el('p','Tap a word for its forms, example and memory hook.'))
+   for(const c of g.words){
+     const b=btn('',()=>detail(c),'study')
+     b.append(el('small',(locked(c)?'Locked  ·  ':'')+(state.recalls[c.id]||0)+'/3 recalls'),el('h2',c.he),el('span',c.tr,'tr'),el('h3',c.en),el('small',[c.gender.replace(' · feminine form below',''),c.root].filter(Boolean).join(' · ')))
+     if(hooks[c.key]||c.hook)b.append(el('p',hooks[c.key]||c.hook))
+     page.append(b)
+   }
+   page.append(btn('Match this set',match),btn('Start recall',()=>recall(true)))
+   $('#close').onclick=()=>{close();if(page.querySelector('.study')){const y=page.scrollTop;study(g);page.scrollTop=y}}
+ }
+ function match(){
+   start('practice')
+   const words=shuffled(group.words)
+   const slide=show({type:'match',card:words[0],group:words})
+   slide.querySelector('.label').textContent='Match the set'
+   slide.classList.add('training')
+ }
+ function afterMatch(next){
+   next.replaceWith(btn('Match again',match,'link'),btn('Start recall →',()=>recall(true),'link'))
+ }
+ let bag=[]
+ function recall(fresh=false){
+   if(fresh)bag=[]
+   if(!bag.length)bag=shuffled(group.words.filter(c=>!mastered(c)))
+   screen(group.title,'Recall')
+   if(!bag.length){
+     page.append(el('h2','Set mastered!'),el('p','Three correct recalls in a row for every word.'),
+      btn('Next set',()=>study(sets.slice(sets.indexOf(group)+1).find(ready)||sets.find(ready)),'action'),
+      btn('Practice again',()=>{for(const c of group.words)state.recalls[c.id]=0;save();recall(true)}))
+     return
+   }
+   const c=bag.pop()
+   const panel=el('div','','panel center')
+   panel.append(el('small',count(group)+' mastered · '+(state.recalls[c.id]||0)+' / 3 for this word'),el('h2',c.en),el('p','Say or think the Hebrew first.'))
+   const reveal=btn('Reveal Hebrew',()=>{
+     reveal.remove()
+     panel.append(btn(c.he,()=>detail(c),'big'),el('p',c.tr,'tr'),el('p',c.root),el('p',hooks[c.key]||c.hook))
+     const rate=ok=>{
+       recordRecall(c,ok)
+       recall()
+     }
+     panel.append(btn('Missed it',()=>rate(false)),btn('Knew it · +10 XP',()=>rate(true),'action'))
+   },'action')
+   panel.append(reveal)
+   page.append(panel,btn('Back to study',()=>study(group),'link'))
+ }
+ function settings(){
+   screen('Feed settings','Choose your games')
+   const readings=el('div','','reading-options')
+   function renderReading(){
+     readings.replaceChildren()
+     for(const [value,text] of [['tap','On tap'],['always','Always'],['off','Off']]){
+       const selected=document.documentElement.dataset.reading===value
+       const control=btn(text,()=>{
+         state.reading=value;save();setReading();renderReading()
+       },selected?'on':'link')
+       control.setAttribute('aria-pressed',selected)
+       readings.append(control)
+     }
+   }
+   renderReading()
+   page.append(el('h3','Transliteration'),readings,el('p','On tap shows pronunciation first. Tap again for meaning and forms.'),el('h3','Question types'))
+   const choices=[...new Set(mix)]
+   const active=new Set(state.types||choices.filter(t=>!['listen','dictation'].includes(t)))
+   function redraw(){
+     list.replaceChildren()
+     choices.forEach(t=>{
+       const row=el('div','','setting')
+       const label=labels[t]||'Conjugation'
+       const toggle=btn((active.has(t)?'✓  ':'○  ')+label,()=>{
+         if(!active.has(t))active.add(t)
+         else if(active.size>1)active.delete(t)
+         persist()
+       },active.has(t)?'on':'link')
+       toggle.setAttribute('aria-pressed',active.has(t))
+       row.append(toggle,btn('Only',()=>{active.clear();active.add(t);persist()},'link'))
+       list.append(row)
+     })
+   }
+   function persist(){state.types=[...active];save();redraw()}
+   const list=el('div')
+   redraw()
+   page.append(btn('Play these games',()=>start('feed'),'action'),list,btn('Enable all',()=>{choices.forEach(t=>active.add(t));persist()},'link'))
+ }
+ function nextReading(){
+   const step=path[activeLevel()-1]
+   const {pending,preview}=checkpoint(step,state,sets,locked)
+   const id=pending[0]||preview
+   if(!id)return null
+   return lessonsAt(course,preview?path[step.level].xp:step.xp).find(l=>l.id===id)
+ }
+ function recordRecall(c,ok){
+   state.lastRecall=c.id
+   state.recalls[c.id]=ok?Math.min(3,(state.recalls[c.id]||0)+1):0
+   if(mastered(c)&&!locked(c)){
+     const words={}
+     for(const id of c.ids)words[id]=progress[id]={...progress[id],lk:true,s:Math.max(3,progress[id]?.s||0)}
+     doc.update({words})
+   }
+   state.production[c.id]=review(state.production[c.id],ok,Date.now())
+   counters();state.count++;award(ok?10:0)
+ }
+ function adaptive(g){
+   state.setId=g.id;save()
+   start('practice')
+   const slide=el('article','','learning focus')
+   stream.append(slide)
+   adaptiveCard({slide,g,state,locked,el,btn,detail,hooks,recordRecall,save,done:finished=>finished?start('sets',g.level):adaptive(g),match:()=>{group=g;match()}})
+ }
+ function focusCard(){
+   const slide=el('article','','learning focus')
+   stream.append(slide)
+   // Resolve the step when it reaches the screen, after previous answers.
+   slide.activate=()=>{
+     slide.activate=null
+     const available=sets.filter(g=>g.level===activeLevel()&&g.words.some(c=>!locked(c)))
+     const g=available.find(g=>g.id===state.setId)||available[0]||pick(sets.filter(g=>g.level===activeLevel()))
+     const words=g.words
+     state.setId=g.id
+     adaptiveCard({slide,g,state,locked,el,btn,detail,hooks,recordRecall,save,match:()=>{
+       slide.className='compact training'
+       show({type:'match',card:words[0],group:shuffled(words),existing:slide,onMatched:button=>{
+         button.textContent='Back to practice · Swipe up ↑'
+       }})
+       slide.querySelector('.label').textContent='Set · Match'
+     }})
+   }
+   return slide
+ }
+
+
+ let lastLesson
+ let rootRound=0
+ function learningCard(type,card){
+   const slide=el('article','','learning')
+   const hero=el('div','','hero'),prompt=el('div','','prompt'),controls=el('div','','controls')
+   const next=btn('↑   Swipe up for next',()=>slide.nextElementSibling?.scrollIntoView({behavior:'smooth'}),'next')
+   slide.append(hero,controls,next)
+   stream.append(slide)
+   let counted=false
+   slide.leave=()=>{if(!counted){counted=true;counters();state.count++;save();counters()}}
+   if(type==='listen'){
+     slide.classList.add('story','listen')
+     listening({level:activeLevel(),state,award,slide,hero,prompt,controls,el,btn,tokens})
+     return slide
+   }
+   if(['dictation','transfer'].includes(type)){
+     const item=card.human?card:passages.find(p=>p.id===card.id)
+     slide.classList.add('story','context','drill')
+     exercise({type,slide,item,c:card,hero,prompt,controls,el,btn,detail,grade:right=>{
+       slide.leave()
+       schedule(card,right,type)
+       award(right?10:0)
+     }})
+     return slide
+   }
+   if(type==='roots'){
+     slide.classList.add('story','hunt','root-game')
+     familyGame({node:card,reverse:rootRound++%2===1,hero,prompt,controls,el,btn,detail,grade:right=>{
+       slide.leave()
+       schedule(card,right,type)
+       award(right?10:0)
+     }})
+     return slide
+   }
+   if(type==='hunt'){
+     slide.classList.add('story','context','hunt')
+     hunt({c:card,hero,prompt,controls,el,btn,detail,grade:right=>{
+       slide.leave()
+       schedule(card,right,type)
+       award(right?10:0)
+     }})
+     return slide
+   }
+   if(type==='context'){
+     const item=passages.find(p=>p.id===card.id)
+     slide.classList.add('story','context')
+     contextCard({item,c:card,hero,prompt,controls,el,btn,detail,grade:right=>{
+       slide.leave()
+       schedule(card,right,'context')
+       award(right?10:0)
+       if(!item.audio)return
+       const sound=soundControls({slide,src:item.audio,el,btn})
+       sound.lastChild.remove()
+       prompt.append(sound)
+       slide.activate()
+     }})
+     return slide
+   }
+   if(type==='story'){
+     slide.classList.add('story')
+     const s=card
+     hero.append(el('div','Short story · Level '+s.level,'label'),prompt)
+     const text=el('div',s.text,'passage')
+     text.dir='rtl'
+     text.lang='he'
+     tokens(text,{title:s.text})
+     for(const word of text.querySelectorAll('.token')){
+       const after=word.nextSibling
+       if(after?.nodeType===3&&/^[.,!?״]/.test(after.data)){
+         word.append(after.data[0])
+         after.deleteData(0,1)
+       }
+     }
+     prompt.append(text)
+     controls.append(el('h3',s.question))
+     const answers=shuffled(s.choices).map(choice=>{
+       const b=btn(choice,()=>{
+         const correct=choice===s.choices[0]
+         for(const a of answers){
+           a.disabled=true
+           if(a.textContent===s.choices[0])a.classList.add('yes')
+         }
+         if(!correct)b.classList.add('no')
+         slide.leave()
+         if(correct){
+           state.stories??={}
+           state.stories[s.text]=true
+           award(15)
+         }
+         const reveal=btn('Show translation',()=>{
+           content.replaceChildren(el('h3',s.text),el('p',s.translation),el('p',s.clue))
+           tokens(content,{title:s.text});ask(content,s.text);sheet.hidden=false;sheet.scrollTop=0
+         },'link')
+         controls.append(el('small',(correct?'✓ +15 XP · ':'')+s.clue),reveal)
+       },'option')
+       return b
+     })
+     controls.append(...answers)
+     return slide
+   }
+   if(type==='write'){
+     const host=el('div','','inline-write')
+     hero.append(host)
+     writing({page:host,level:activeLevel(),state,save,award,detail,cards,tokens,btn,el,single:true})
+     host.querySelector('.writecard').classList.add('prompt')
+     controls.hidden=true
+     return slide
+   }
+   const lessons=lessonsAt(course,goals[activeLevel()-1])
+   const candidates=lessons.filter(l=>l.id!==lastLesson&&l.blocks.some(b=>b.includes('ctbl cex')))
+   const focus=candidates.filter(l=>l.level===activeLevel())
+   const required=nextReading()
+   const l=required||pick(focus.filter(l=>!state.read?.[l.id]))||pick(candidates.filter(l=>!state.read?.[l.id]))||pick(candidates)
+   lastLesson=l.id
+   const table=el('div')
+   table.innerHTML=l.blocks.find(b=>b.includes('ctbl cex'))||l.blocks.find(b=>b.startsWith('<table'))
+   const rows=[...table.querySelectorAll('tr')].filter(r=>r.querySelector('.hf .he')&&r.querySelector('.pl'))
+   const row=pick(rows)
+   const rule=l.blocks.find(b=>!b.startsWith('<')&&b.length>25&&b.length<210)
+   hero.append(el('div',(required?'Core lesson':'Grammar')+' · Level '+l.level,'label'),prompt)
+   prompt.append(el('h2',l.title),el('p',rule||l.unit))
+   if(row){
+     const he=row.querySelector('.hf .he').textContent
+     const tr=row.querySelector('.tf')?.textContent
+     const label=row.querySelector('.pl').textContent
+     controls.append(el('h2',he),el('span',tr||'','tr'),el('span',label))
+     tokens(controls,l)
+   }
+   tokens(prompt,l)
+   const readButton=btn('Read lesson & practice',()=>grammar(l.id,()=>{
+     readButton.textContent='✓ Read · Swipe up to continue'
+     readButton.onclick=()=>next.click()
+   }),'action')
+   controls.append(readButton)
+   return slide
+ }
+ function grammar(id,fromFeed=false){
+   let selected=typeof id==='number'?id:activeLevel()
+   if(typeof id!=='string')id=null
+   screen('Grammar','Lessons')
+   const lessons=lessonsAt(course,goals[activeLevel()-1])
+   const preview=nextReading()
+   if(id&&preview?.id===id&&!lessons.some(l=>l.id===id))lessons.push(preview)
+   function lesson(l){
+     screen(l.title,l.unit)
+     page.append(btn('← Lessons',()=>grammar(Math.min(l.level,activeLevel())),'link'))
+     if(fromFeed)page.append(btn('Back to feed',()=>{page.hidden=true;stream.hidden=false},'link'))
+     for(const text of l.blocks){
+       const b=el('div','','rule')
+       if(text.startsWith('<table'))b.innerHTML=text
+       else b.textContent=text
+       tokens(b,l);page.append(b)
+     }
+     const rows=[...page.querySelectorAll('tr')].filter(r=>r.querySelector('.hf .he')&&r.querySelector('.pl'))
+     const practice=el('div','','panel')
+     practice.append(el('h3','Optional practice'))
+     const questions=shuffled(rows).slice(0,3)
+     function question(i){
+       const row=questions[i]
+       if(!row){practice.replaceChildren(el('b','Practice complete ✓'));return}
+       const target=row.querySelector('.hf .he').textContent
+       const label=row.querySelector('.pl').innerText.replace(/\n/g,' · ')
+       const other=shuffled([...new Set(rows.filter(r=>r.closest('table')===row.closest('table')).map(r=>r.querySelector('.hf .he').textContent))].filter(x=>x!==target)).slice(0,2)
+       const heading=row.closest('.rule').previousElementSibling?.textContent
+       let sub=row.previousElementSibling
+       while(sub&&!sub.matches('.sub'))sub=sub.previousElementSibling
+       practice.replaceChildren(el('small','Optional practice · '+(i+1)+' / '+questions.length),el('h3',[sub&&heading,sub?.textContent,label].filter(Boolean).join(' · ')))
+       for(const text of shuffled([target,...other])){
+         const choice=btn(text,()=>{
+           for(const b of practice.querySelectorAll('button')){
+             b.disabled=true
+             if(b.textContent===target)b.classList.add('yes')
+           }
+           if(text===target){award(10);practice.append(el('p','Correct · +10 XP'))}
+           else choice.classList.add('no')
+           practice.append(btn('Continue practice',()=>question(i+1),'link'))
+         })
+         practice.append(choice)
+       }
+       practice.scrollIntoView({block:'nearest'})
+     }
+     practice.append(btn('Try '+questions.length+' questions',()=>question(0)))
+     ask(page,l.title+' '+l.blocks.filter(t=>!t.startsWith('<')).join(' ').slice(0,800))
+     page.append(practice,btn(fromFeed?'Mark read & return to feed':'Next lesson →',()=>{
+       state.read={...state.read,[l.id]:true};save();counters()
+       if(fromFeed){page.hidden=true;stream.hidden=false;fromFeed();return}
+       if(l.level>selected)return start('temple')
+       const next=lessons[lessons.indexOf(l)+1]
+       if(next?.level===l.level)lesson(next)
+       else start('temple')
+     },'action'))
+   }
+   if(id)return lesson(lessons.find(l=>l.id===id))
+   levels(selected,grammar)
+   let unit
+   for(const l of lessons.filter(l=>l.level===selected)){
+     if(unit!==l.unit){unit=l.unit;page.append(el('h3',unit))}
+     page.append(btn((state.read?.[l.id]?'✓  ':'')+(coreLessons(path[l.level-1]).includes(l.id)?'Core · ':'')+l.title,()=>lesson(l),'list'))
+   }
+ }
+ function open(mode,target){
+   if(mode==='practice')return true
+   if(mode==='sets')groups(target)
+   else if(mode==='grammar')grammar(target)
+   else if(mode==='temple'){
+     screen('The Temple','Your Hebrew journey')
+     temple(page,state,cards,locked,sets,course,start)
+   }else if(mode==='more'){
+     screen('Profile','Your Hebrew')
+     page.append(btn('Feed settings',settings,'list'),btn('Saved',()=>start('saved'),'list'))
+     const search=el('input')
+     search.placeholder='Search English or Hebrew'
+     const results=el('div')
+     const update=()=>{
+       const q=search.value.trim().toLowerCase().replace(/[\u0591-\u05c7]/g,"")
+       results.replaceChildren()
+       for(const c of cards.filter(c=>!q||clean(c.he).includes(q)||c.en.toLowerCase().includes(q)||c.key.includes(q)))
+         results.append(btn(c.he+' · '+c.en,()=>detail(c),'list'))
+       if(!results.children.length)results.append(el('p','No matches'))
+     }
+     const dictionaryPanel=el('details','','panel')
+     dictionaryPanel.append(el('summary','Dictionary'),search,results)
+     page.append(dictionaryPanel)
+     search.oninput=update
+     dictionaryPanel.ontoggle=()=>{
+       if(dictionaryPanel.open&&!results.childElementCount)update()
+     }
+   }else if(mode==='write'){
+     screen('Practice','Level '+activeLevel())
+     const level=target||activeLevel()
+     const switcher=el('div','','reading-options modes')
+     const body=el('div','','mode-body')
+     const tabs=['Read','Listen','Write','Convo']
+     function change(tab){
+       switcher.replaceChildren(...tabs.map(t=>btn(t,()=>change(t),t===tab?'on':'link')))
+       body.replaceChildren()
+       body.className='mode-body'
+       if(tab==='Convo')conversation({body,level,tokens,btn,el,state,award})
+       else if(tab==='Write')writing({page:body,state,save,award,detail,cards,tokens,btn,el,level})
+       else{
+         const read=tab==='Read'
+         const modes=read?['hunt','context','story','transfer','produce']:['listen','dictation']
+         body.append(el('h2',read?'Read for clues':'Train your ear'),el('p',read?'Use the story to work out unfamiliar words.':'Play at full speed or slow it down.'))
+         const hints={hunt:'Pick a meaning, then prove it',context:'Infer a word without choices',story:'Read a scene and answer a question',transfer:'Fill a gap in a new sentence',produce:'Recall a word from memory',listen:'Answer a question by ear',dictation:'Type the word you hear'}
+         body.classList.add('practice-menu')
+         for(const t of modes){
+           const row=btn('',()=>start('feed',t),'list')
+           const copy=el('div')
+           copy.append(el('b',labels[t]),el('small',hints[t]))
+           row.append(copy,el('span','›'))
+           body.append(row)
+         }
+       }
+       state.practiceTab=tab;save()
+     }
+     page.replaceChildren(switcher,body)
+     page.classList.add('writer')
+     change(target?'Write':tabs.includes(state.practiceTab)?state.practiceTab:tabs[0])
+   }else return false
+   return true
+ }
+ return {focusCard,learningCard,open,reset,attach,lookup,award,afterMatch}
+}

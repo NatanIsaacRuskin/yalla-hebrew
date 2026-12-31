@@ -1,0 +1,135 @@
+import {passages} from './context.js'
+import {choose,shuffled,review} from './review.js'
+const cues={
+ 80052:[2,'An elderly lady smiled at her granddaughter.','Who did she smile at?','Her granddaughter','Her daughter','Her neighbor'],
+ 80053:[2,'The old lady smiled at her granddaughter.','What did the woman do?','Smiled','Waved','Laughed'],
+ 80055:[1,'You can’t come in because you’re a minor.','Why can’t the listener enter?','Too young','No ticket','The door is locked'],
+ 230489:[1,'Tom is playing outside.','Where is Tom playing?','Outside','Inside','At school'],
+ 230507:[1,'I need to help Tom clean his room.','What does Tom need help with?','Cleaning his room','Doing his homework','Cooking dinner'],
+ 230559:[3,'Let me know immediately when something happens.','When should you tell the speaker?','Right away','Tomorrow','At the end of the week'],
+ 230565:[2,'Who gave you your nickname?','What is the question about?','A nickname','A phone number','A present'],
+ 230595:[1,'You have to follow the rules.','What are you expected to do?','Follow the rules','Explain the rules','Write new rules'],
+ 230596:[1,'I really want to know what’s happening here.','What does the speaker want?','To understand what’s going on','To know the price','To find a place to eat'],
+ 230666:[1,'Tom is listening to his iPod.','What is Tom doing?','Listening to his iPod','Looking for his iPod','Buying an iPod'],
+ 230667:[2,'How old were your children when you moved to Boston?','What is the speaker asking about?','The children’s ages','The cost of moving','The size of the house'],
+ 238618:[1,'Tom has a secret.','What does Tom have?','A secret','An idea','A problem'],
+ 238619:[1,'Tom has a cute girlfriend.','Who is described as cute?','Tom’s girlfriend','Tom’s sister','Tom’s daughter'],
+ 238620:[1,'Excuse me, do you know what time it is?','What does the speaker want to know?','The time','The address','The price'],
+ 238621:[1,'Excuse me, do you know what time it is?','Who is being addressed?','One woman','One man','A group'],
+ 238622:[1,'It’s hot, so I want to eat something cold.','Why does the speaker want something cold?','It’s hot','The food is spicy','There’s no coffee'],
+ 238623:[1,'I want to play tennis with you sometime.','What activity is suggested?','Playing tennis','Playing football','Watching tennis'],
+ 238677:[1,'Tom is listening to his iPod.','Which device do you hear?','An iPod','A phone','A television'],
+ 238678:[1,'Are you and Tom getting back together?','What is the question about?','A relationship','A work meeting','A trip home']
+}
+const clips=await fetch('data/audio.json').then(r=>r.json())
+const targets={
+ 80052:'חייכה|smiled|הקשישה|the elderly woman',
+ 80053:'הזקנה|the old woman|הנכדה|the granddaughter',
+ 80055:'להיכנס|to enter|קטין|a minor',
+ 230489:'משחק|plays|בחוץ|outside',
+ 230507:'לעזור|to help|לנקות|to clean',
+ 230559:'מיד|immediately|קורה|happens',
+ 230565:'נתן|gave|הכינוי|the nickname',
+ 230595:'חייב|must|הכללים|the rules',
+ 230596:'לדעת|to know|כאן|here',
+ 230666:'מקשיב|listens|שלו|his',
+ 230667:'הילדים|the children|כשעברת|when you moved',
+ 238618:'יש|has|סוד|secret',
+ 238619:'חברה|girlfriend|חמודה|cute',
+ 238620:'סלח|excuse (masculine)|יודע|know (masculine)',
+ 238621:'סלחי|excuse (feminine)|יודעת|know (feminine)',
+ 238622:'לאכול|to eat|קר|cold',
+ 238623:'לשחק|to play|איתך|with you',
+ 238677:'מאזין|listens|שלו|his',
+ 238678:'חוזרים|getting back|השני|the other'
+}
+export const gaps=clips.flatMap(clip=>{
+ const [level,translation]=cues[clip.id]
+ const words=targets[clip.id].split('|')
+ return [0,2].map(i=>({
+   id:'audio/'+clip.id+'/'+i,level,translation,text:clip.he,target:words[i],meaning:words[i+1],
+   audio:'audio/'+clip.id+'.mp3',human:true
+ }))
+})
+const comprehension=[
+ ['What is left in the glass?','Nothing','A little water','Milk'],
+ ['What changes color?','Coffee','A shirt','A wall'],
+ ['How many cookies remain on the table?','One','Two','None'],
+ ['What does the waiter bring?','A menu','A drink','A bill'],
+ ['Why is a key needed?','The door is locked','A bike is missing','The car is outside'],
+ ['Who is missing?','A man','A woman','A group'],
+ ['What causes the return trip?','A forgotten computer','A missing phone','A canceled meeting'],
+ ['How long is the wait?','An hour','A minute','Two hours'],
+ ['How is the meal paid for?','By card','In cash','By phone']
+]
+const extended=passages.filter(p=>p.audio).map((p,i)=>({
+ id:'scene/'+p.id,he:p.text,audio:p.audio,cue:[p.level,p.translation,...comprehension[i]]
+}))
+const tracks=[...clips,...extended]
+const history=[]
+let playing
+export function stopAudio(){playing?.pause();playing=null}
+export function listening({level,state,award,slide,hero,prompt,controls,el,btn,tokens}){
+ state.listening??={}
+ const available=tracks.filter(c=>(c.cue||cues[c.id])[0]<=level)
+ const fresh=available.filter(c=>!history.slice(1-available.length).includes(c.id))
+ const clip=choose(fresh.length?fresh:available,history,{}, {},state.listening)
+ history.push(clip.id)
+ if(history.length>tracks.length)history.shift()
+ const [,english,question,...choices]=clip.cue||cues[clip.id]
+ hero.append(el('div','Listening · Hebrew','label'),prompt)
+ prompt.append(soundControls({slide,src:clip.audio||'audio/'+clip.id+'.mp3',el,btn,ended:()=>{
+   if(controls.children.length)return
+   controls.append(el('h3',question))
+   for(const choice of shuffled(choices))controls.append(btn(choice,()=>{
+     const right=choice===choices[0]
+     state.listening[clip.id]=review(state.listening[clip.id],right,Date.now())
+     slide.leave();award(right?10:0)
+     const text=el('div',clip.he,'passage')
+     text.lang='he';text.dir='rtl'
+     tokens(text,{title:clip.he})
+     const source=el('a','fekundulo · Tatoeba · CC BY-NC 4.0','link')
+     source.href='audio/credits.html'
+     source.target='_blank';source.rel='noopener'
+     controls.replaceChildren(el('b',right?'✓ +10 XP':'Answer · '+choices[0],right?'good':'miss'),text,el('div',english),clip.audio?el('small','Yalla · synthetic voice'):source)
+   },'option'))
+ }}))
+}
+export function soundControls({slide,src,el,btn,ended}){
+ const player=new Audio()
+ player.preload='none'
+ let url
+ const prepare=()=>{
+   if(url)return
+   normal.disabled=slow.disabled=true
+   fetch(src).then(r=>{if(!r.ok)throw Error();return r.blob()}).then(blob=>{
+     if(!slide.isConnected)return
+     url=URL.createObjectURL(new Blob([blob],{type:'audio/mpeg'}))
+     player.src=url
+   }).catch(()=>{status.textContent='Audio unavailable. Try again online.'}).finally(()=>{normal.disabled=slow.disabled=false})
+ }
+ slide.activate=prepare
+ slide.dispose=()=>{if(url)URL.revokeObjectURL(url)}
+ const play=async speed=>{
+   stopAudio()
+   playing=player
+   player.currentTime=0
+   player.playbackRate=speed
+   try{await player.play()}catch{if(playing===player)status.textContent='Couldn’t play audio. Tap to retry.'}
+ }
+ const status=el('small','Listen once before you answer.')
+ const normal=btn('▶  Listen',()=>play(1),'action')
+ const slow=btn('▶  0.75×',()=>play(.75),'tile')
+ const row=el('div','','row')
+ row.append(normal,slow)
+ const box=el('div','','audio-controls')
+ box.append(row,status)
+ const leave=slide.leave
+ slide.leave=()=>{if(playing===player)stopAudio();leave?.()}
+ player.onplaying=()=>{normal.textContent='↻ Replay';status.textContent='Listening…'}
+ player.onended=()=>{
+   status.textContent='Replay as often as you like.'
+   ended?.()
+ }
+ return box
+}

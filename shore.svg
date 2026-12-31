@@ -1,0 +1,26 @@
+<svg preserveAspectRatio="none" viewBox="0 0 440 154" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ffe397"/><stop offset="1" stop-color="#ff705a"/></linearGradient>
+<radialGradient id="haze"><stop stop-color="#ff8460" stop-opacity=".55"/><stop offset="1" stop-color="#fa7381" stop-opacity="0"/></radialGradient>
+<linearGradient id="sea" x2="0" y2="1"><stop stop-color="#206377"/><stop offset="1" stop-color="#0b101b"/></linearGradient>
+<path id="palm" d="M0 0Q-7-38 0-59Q-15-57-20-38Q-23-56-6-62Q-22-66-31-57Q-26-72-5-66Q-11-75-19-76Q-6-79 2-67Q14-83 26-76Q12-74 7-66Q28-70 31-53Q22-63 6-62Q24-52 16-39Q14-53 3-58Q-1-30 7 0Z"/>
+</defs>
+<ellipse cx="170" cy="89" rx="210" ry="88" fill="url(#haze)"/>
+<circle cx="170" cy="85" r="42" fill="url(#sun)"/>
+<path stroke="#ffecd4" opacity=".52" d="M72 73h68m39 8h67M99 87h89m-39 7h85"/>
+<path fill="#426482" d="M212 101V87h10V69h8v16h6V58h10v32h11V71h18V47h7V35h3v12h6v54"/>
+<path fill="#203853" d="M230 102V94h17V80h19V60h14v28h12V33h17v54h8V58h17V41h19v61"/>
+<path fill="url(#sea)" d="M0 100h440v54H0z"/>
+<g fill="#0c1b31">
+<path d="M192 104l66-9h19V77h22v13h10V49h20v24h12V24h21v57h7V60h27v42h44v26z"/>
+<use href="#palm" transform="translate(412 113) rotate(-9) scale(1.18)"/>
+<use href="#palm" transform="translate(372 109) rotate(9) scale(.69)"/>
+<use href="#palm" transform="translate(12 112) rotate(9) scale(1.2)"/>
+<use href="#palm" transform="translate(53 111) rotate(-8) scale(.68)"/>
+<path d="M0 106l92 12-92 8z"/>
+</g>
+<path stroke="#f8ba88" stroke-width="2" stroke-dasharray="3 4 2 3" d="M345 38h15m-15 9h15m-15 10h15m-65-13h10m8 21h15m-15 9h15m-45 11h16"/>
+<path stroke="#ffc18b" stroke-linecap="round" d="M117 102h87m-63 4h48m-64 3h42m-18 4h52m-69 4h42m-13 5h26m-39 6h25m-11 6h14"/>
+<path stroke="#82e8e0" opacity=".4" d="M70 106h37m-25 7h36m94-3h72m-106 9h54m12 7h78m-276 3h79m-30 8h24"/>
+<path stroke="#d3e9eb" stroke-width="1.6" fill="none" d="M89 40q7-1 11 4 3-7 10-8m1-10q5 0 8 3 3-5 7-5m88 17q6 0 9 4 2-5 8-6"/>
+</svg>
