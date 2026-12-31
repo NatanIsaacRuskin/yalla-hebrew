@@ -443,4 +443,3 @@ function start(which,target){
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>start(b.dataset.mode))
 const ui=game({trees,dueCards,schedule,sets,locked,activeLevel,state,save,counters,cards,data,progress,stars,doc,start,stream,button,show,labels,mix})
 start('feed')
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js')

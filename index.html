@@ -11,12 +11,6 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="feed.css"><link rel="stylesheet" href="game.css">
-<script>
-if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
- navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true})
- navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{})
-}
-</script>
 <script src="claude-shim.js"></script>
 <script type="module" src="feed.js"></script>
 </head>
@@ -24,6 +18,7 @@ if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
 <main>
 <header><strong>yalla<span>.</span></strong><div id="stats"></div></header>
 <div id="stream" tabindex="0" aria-label="Hebrew challenges"></div>
+<button id="update-ready" hidden>Update ready · Tap to refresh</button>
 <nav>
 <button data-mode="feed"><svg><path d="M5 6h14v12H5zM8 2h8M8 22h8"/></svg>Feed</button>
 <button data-mode="sets"><svg><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></svg>Learn</button>

@@ -1,3 +1,4 @@
+import {releaseInfo} from './updates.js'
 import {familyGame} from './families.js'
 import {hunt} from './hunt.js'
 import {adaptiveCard} from './adaptive.js'
@@ -507,6 +508,7 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
      temple(page,state,cards,locked,sets,course,start)
    }else if(mode==='more'){
      screen('Profile','Your Hebrew')
+     page.append(releaseInfo(el,btn))
      window.yallaProfile?.(page,el,btn)
      page.append(btn('Feed settings',settings,'list'),btn('Saved',()=>start('saved'),'list'))
      const search=el('input')
