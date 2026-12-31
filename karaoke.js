@@ -75,3 +75,61 @@ export function karaoke(el,btn,player,cues,jump){
  sync()
  return {box,reset(clear){active=-1;previous=-2;if(clear){loop=false;repeat.setAttribute('aria-pressed',false)}},stop(){cancelAnimationFrame(frame);player.removeEventListener('playing',tick);events.forEach(e=>player.removeEventListener(e,sync))}}
 }
+
+// External playback has no media clock available to this page.
+export function followLyrics(el,btn,text,start){
+ let cues=parseCues(text)
+ const timed=cues.length>0
+ if(!timed)cues=text.split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{
+   const [he,en]=s.split('|')
+   return {he,en}
+ })
+ const box=el('div','','karaoke'),stage=el('div','','lyrics')
+ let i=0,english=false,origin=0,timer=null,elapsed=start
+ function seek(n){
+   if(!cues[n])return
+   i=n
+   if(timed){elapsed=cues[i].start;origin=Date.now()-elapsed*1000}
+   draw()
+ }
+ function draw(){
+   stage.replaceChildren()
+   for(let n=i-1;n<=i+1;n++){
+     if(!cues[n])continue
+     const line=btn('',()=>seek(n),'lyric')
+     const he=el('span',cues[n].he)
+     he.lang='he';he.dir='rtl';line.append(he)
+     if(english&&cues[n].en)line.append(el('small',cues[n].en))
+     if(n===i)line.setAttribute('aria-current','true')
+     stage.append(line)
+   }
+ }
+ function tick(){
+   if(!box.isConnected){clearInterval(timer);return}
+   elapsed=(Date.now()-origin)/1000
+   let n=i
+   while(cues[n+1]?.start<=elapsed)n++
+   if(n!==i){i=n;draw()}
+   if(i===cues.length-1&&elapsed>=cues[i].start){clearInterval(timer);timer=null;toggle.textContent='Restart lyrics'}
+ }
+ const toggle=btn('Start lyrics',()=>{
+   if(timer){clearInterval(timer);timer=null;toggle.textContent='Resume lyrics';return}
+   if(toggle.textContent==='Restart lyrics')seek(0)
+   origin=Date.now()-elapsed*1000
+   toggle.textContent='Pause lyrics'
+   timer=setInterval(tick,100)
+ })
+ const row=el('div','','transport')
+ row.append(btn('Previous',()=>seek(i-1)),btn('Next',()=>seek(i+1)))
+ box.append(stage,row)
+ if(timed){
+   while(cues[i+1]?.start<=start)i++
+   box.append(toggle)
+ }
+ if(cues.some(c=>c.en))box.append(btn('English subtitles',e=>{
+   english=!english;e.currentTarget.setAttribute('aria-pressed',english);draw()
+ }))
+ box.append(el('small',timed?'Tap the line you hear to resync. Controls move lyrics only.':'Tap the line you hear or use Next to follow along.'))
+ draw()
+ return box
+}
