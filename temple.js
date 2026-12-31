@@ -4,18 +4,9 @@ export function temple(page,state,cards,locked,sets,course,start){
  const stages=path.map(s=>s.name)
  const level=curriculum(state,sets,locked)-1
  const next=goals[level+1]
- const pillars=[76,116,206,246].map(x=>'<path d="M'+x+' 151v-68h18v68zM'+(x-4)+' 83v-7h26v7zM'+(x-4)+' 151v6h26v-6z"/>').join('')
- const layers=[
- '<path d="M24 186h292v10H24z"/>',
- '<path d="M34 176h272v10H34zM45 166h250v10H45zM55 156h230v10H55z"/>',
- pillars,
- '<path d="M143 156V87h54v69h-12v-57h-30v57zM59 76V66h222v10z"/>',
- '<path d="M49 66L170 20l121 46z"/><path fill="#795b44" d="M92 59l78-29 78 29z"/>',
- '<circle cx="170" cy="46" r="10" fill="#fff5ac"/><path stroke="#ffdd89" d="M170 14V0m-20 20-9-14m49 14 9-14"/>'
- ]
  const box=document.createElement('div')
  box.className='temple'
- box.innerHTML='<svg viewBox="0 0 340 206" aria-label="Temple construction"><defs><linearGradient id="gold"><stop stop-color="#c4834c"/><stop offset=".48" stop-color="#ffedb2"/><stop offset="1" stop-color="#ecaa63"/></linearGradient></defs>'+layers.map((d,i)=>'<g fill="url(#gold)" stroke="#644429" opacity="'+(i<=level?1:.14)+'">'+d+'</g>').join('')+'</svg><h2>Level '+(level+1)+' · '+stages[level]+' · '+state.xp+' XP</h2><p>'+topics[level]+'</p><progress max="'+(next?next-goals[level]:1)+'" value="'+(next?state.xp-goals[level]:1)+'"></progress>'
+ box.innerHTML=construction(level,state.xp)+'<h2>Level '+(level+1)+' · '+stages[level]+' · '+state.xp+' XP</h2><p>'+topics[level]+'</p><progress max="'+(next?next-goals[level]:1)+'" value="'+(next?Math.min(next,state.xp)-goals[level]:1)+'"></progress>'
  const step=path[level]
  const left=Math.max(0,next-state.xp)
  const status=document.createElement('div')
@@ -25,7 +16,7 @@ export function temple(page,state,cards,locked,sets,course,start){
  page.append(box)
  const skills=document.createElement('div')
  skills.className='goals skills'
- const tracks=[['Recognize',state.reviews],['Hear & spell',state.dictation],['Recall',state.production],['Use in a sentence',state.sentences]]
+ const tracks=[['Recognize',state.reviews],['Extra words',state.extraReviews||{}],['Listening',state.listening||{}],['Stories',state.storyMemory||{}],['Hear & spell',state.dictation],['Recall',state.production],['Use in a sentence',state.sentences]]
  const delayed=Object.values(state.production).filter(r=>r.reps>=2).length
  skills.innerHTML='<b>Memory across days</b><div>'+delayed+(delayed===1?' word':' words')+' recalled again after a day or more</div>'
  for(const [name,history] of tracks){
@@ -41,7 +32,7 @@ export function temple(page,state,cards,locked,sets,course,start){
  review.textContent='Review due words'
  review.onclick=()=>start('due')
  skills.append(hint,review)
- page.append(skills)
+
  if(next){
    const {done,pending,preview}=checkpoint(step,state,sets,locked)
    const box=document.createElement('div')
@@ -70,6 +61,7 @@ export function temple(page,state,cards,locked,sets,course,start){
  const title=document.createElement('h3')
  title.textContent='Your path'
  page.append(title)
+ page.append(skills)
  for(const s of path){
    const unlocked=s.level<=step.level
    const current=s.level===step.level
@@ -129,4 +121,45 @@ export function temple(page,state,cards,locked,sets,course,start){
  const note=document.createElement('p')
  note.textContent='XP alone cannot unlock a level. Lock five sets and read three core lessons. Past and future also start with an introductory reading. Exercises are optional.'
  page.append(note)
+}
+
+// Each level supplies a structural layer. Ten inlaid stones track XP inside it.
+export function construction(level,xp){
+ const next=goals[level+1],range=next-goals[level]
+ const earned=Math.max(0,xp-goals[level])
+ const stones=next?Math.min(10,Math.floor(10*earned/range)):10
+ const remaining=stones<10?Math.ceil((stones+1)*range/10)-earned:0
+ const description=remaining?stones+' / 10 stones · '+remaining+' XP to the next stone':
+   next?'10 / 10 stones · Finish the level goals':'Beacon lit · Temple complete'
+ const repeat=(n,draw)=>Array.from({length:n},(_,i)=>draw(i)).join('')
+ const pillars=[92,120,200,228].map(x=>`<g transform="translate(${x},0)">
+   <path fill="url(#limestone)" d="M0 140L2 82H14L16 140Z"/>
+   <path d="M5 86L4 138M11 86L12 138" opacity=".5" stroke="#ac6539"/>
+   <path d="M-4 142v-5h24v5zm1-58v-5h22v5zM-5 79v-5h26v5z"/>
+ </g>`).join('')
+ const layers=[
+   '<path d="M34 170h268l13 19H21z" fill="#865236"/><path d="M26 169h284v6H26z"/>',
+   repeat(3,i=>`<rect x="${43+12*i}" y="${161-9*i}" width="${250-24*i}" height="9" rx="1"/>`),
+   pillars,
+   '<path d="M144 142V91h48v51h-10v-40h-28v40zM75 66h186v9H75z"/><path d="M158 141v-35h20v35" fill="#6f3a26"/><path d="M168 107v34" stroke="#ffd586"/>',
+   '<path d="M64 66l104-40 104 40z"/><path fill="#85462f" d="M96 60l72-27 72 27z"/>'+repeat(13,i=>`<rect x="${82+i*14}" y="67" width="4" height="5"/>`),
+   '<circle cx="168" cy="49" r="8" fill="#fff1bc"/><path stroke="#ffe39d" stroke-width="2" d="M168 17V4m-15 16-7-11m37 11 7-11"/><circle class="glow" cx="168" cy="49" r="55" fill="url(#halo)" stroke="none"/>'
+ ]
+ const sky=level>3?'#38234e':level>1?'#203c60':'#173449'
+ return `<svg viewBox="0 0 336 204" role="img" aria-label="Temple construction · ${path[level].name} · ${description}">
+ <defs>
+ <linearGradient id="evening" x2="0" y2="1"><stop stop-color="${sky}"/><stop offset=".7" stop-color="#b87368"/><stop offset="1" stop-color="#ffd399"/></linearGradient>
+ <linearGradient id="gold" x2="0" y2="1"><stop stop-color="#fff0b8"/><stop offset="1" stop-color="#ce844c"/></linearGradient>
+ <linearGradient id="limestone"><stop stop-color="#cb8851"/><stop offset=".35" stop-color="#ffecbc"/><stop offset="1" stop-color="#af653f"/></linearGradient>
+ <radialGradient id="halo"><stop stop-color="#fff5ab"/><stop offset="1" stop-color="#ffc355" stop-opacity="0"/></radialGradient>
+ </defs>
+ <rect width="336" height="204" fill="url(#evening)"/>
+ ${repeat(33,i=>`<circle cx="${(i*71)%336}" cy="${(i*i*19)%90}" r="${i%3===0?1:.5}" fill="#ffe6c6" opacity=".7"/>`)}
+ <circle cx="49" cy="99" r="23" fill="#ffdb9b"/>
+ <path fill="#884e57" d="M0 112q40-17 104 10T246 111T336 103v101H0Z"/>
+ ${repeat(21,i=>`<g transform="translate(${16*i} ${119+i*13%28})"><path d="M0 62V0h16v62" fill="#503d53"/><path stroke="#ffca86" stroke-dasharray="2 4" d="M4 7h9"/></g>`)}
+ <path d="M0 151l83 14h154l99-21v60H0z" fill="#202941"/>
+ ${layers.map((d,i)=>`<g fill="url(#gold)" stroke="#81452d" stroke-width=".8" opacity="${i<=level?1:.15}">${d}</g>`).join('')}
+ ${repeat(10,i=>`<rect class="${i===stones-1?'last-stone':''}" x="${39+i*26}" y="178" rx="1.5" width="24" height="10" fill="${i<stones?'#ffe09c':'#483541'}" stroke="#af714c"/>`)}
+ </svg><div class="stone-count">${description}</div>`
 }

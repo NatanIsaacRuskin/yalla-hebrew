@@ -3,6 +3,42 @@ import {shuffled} from './review.js'
 // Each entry includes the decisive clue and a natural translation. The first
 // choice is the answer in the source only. Choices shuffle for every play.
 export const stories=[
+ [1,'אני רוצה מים. יש פה רק קפה.',
+  'What’s the problem?',['There’s no water','I don’t know the price','I have no cup'],
+  'Only coffee is available.', 'I want water. There’s only coffee here.'],
+ [1,'הוא פה. היא שם. מי פה?',
+  'Who is here?',['He is','She is','Both of them'],
+  'The two people are in different places.', 'He’s here. She’s there. Who’s here?'],
+ [1,'יש לי קפה. אין לי חלב. אפשר קצת חלב?',
+  'What am I asking for?',['Some milk','More coffee','Some water'],
+  'I already have the coffee.', 'I have coffee. I don’t have milk. Can I have a little milk?'],
+ [1,'אני לא עובד היום. אני לומד בבית.',
+  'How am I spending today?',['Studying at home','Working from home','Going to work'],
+  'The first line rules out work.', 'I’m not working today. I’m studying at home.'],
+ [1,'יש לי כסף. אין לי זמן עכשיו.',
+  'What am I short of?',['Time','Money','Space'],
+  'The second sentence tells you what is missing.', 'I have money. I don’t have time right now.'],
+ [1,'אני שותה מים. אתה רוצה גם? לא, תודה.',
+  'How does the other person respond?',['Politely declines','Asks for coffee','Accepts the offer'],
+  'The last two words are the reply.', 'I’m drinking water. Want some too? No, thanks.'],
+ [1,'איפה הבית שלי? פה, ליד העבודה.',
+  'What’s close to home?',['My workplace','A coffee shop','The beach'],
+  'The answer gives a nearby landmark.', 'Where’s my house? Here, near work.'],
+ [1,'אני רוצה עוד קפה. היא רוצה רק מים.',
+  'What does she want?',['Just water','Another coffee','Milk in her coffee'],
+  'The second speaker’s preference is different.', 'I want another coffee. She only wants water.'],
+ [1,'יש פה מקום? כן, יש מקום אחד.',
+  'How much room is left?',['One spot','No room','Plenty of room'],
+  'The reply gives a number.', 'Is there room here? Yes, there’s one spot.'],
+ [1,'אני בבית. איפה אתה? גם אני בבית.',
+  'What do the speakers have in common?',['Both are home','Both are working','Both are at a café'],
+  'The reply repeats the first speaker’s location.', 'I’m at home. Where are you? I’m home too.'],
+ [1,'יש לי שאלה. יש לך קצת זמן?',
+  'Why do I want a moment?',['To ask something','To pay for coffee','To go home'],
+  'The first sentence explains the request.', 'I have a question. Do you have a little time?'],
+ [1,'אתה רוצה חלב? כן, אבל רק קצת.',
+  'How much milk should you pour?',['Just a splash','A full glass','None'],
+  'The reply begins with yes and adds a limit.', 'Do you want milk? Yes, but only a little.'],
  [1,'אני בבית קפה. אני רוצה קפה, אבל אין לי כסף. דנה משלמת גם על הקפה שלי.',
   'Why does Dana pay for both coffees?',['I have no money','She works at the café','I don’t want coffee'],
   'I can’t pay. Dana covers my coffee too.',"I’m at a café. I want coffee, but I have no money. Dana pays for my coffee too."],
@@ -62,17 +98,26 @@ export const stories=[
   'The missing keys explain the delay.',"Dana texted, “I’m coming down now.” Fifteen minutes later she asked if I’d seen her keys. Long story short, I’m still waiting."]
 ].map(([level,text,question,choices,clue,translation])=>({level,text,question,choices,clue,translation})).concat(neighborhoodStories)
 
+// Score distinct words so repeated names and pronouns don't inflate coverage.
+export function storyScore(s,known,history,now){
+ const words=new Set(s.text.normalize('NFD').replace(/[֑-ׇ]/g,'').match(/[א-ת]+/g))
+ const unfamiliar=[...words].filter(w=>!known(w)).length
+ const distance=unfamiliar===0?1:Math.max(0,unfamiliar-2)
+ const r=history[s.text]
+ return distance*4+(r?(r.due>now?50:r.reps?0:-6):0)
+}
 export function storyDeck(){
- let bag=[],last,stage
- return (level,recent=[])=>{
-   if(!bag.length||stage!==level){
-     stage=level
-     bag=shuffled(stories.filter(s=>s.level<=level))
-     const first=bag.findIndex(s=>s.level===level&&s!==last)
-     if(first>=0)bag.push(...bag.splice(first,1))
-   }
-   const i=bag.findLastIndex(s=>!recent.includes(s.id))
-   return last=bag.splice(i,1)[0]
+ let recentTexts=[]
+ return (level,recent=[],known=()=>false,history={})=>{
+   const pool=stories.filter(s=>s.level<=level)
+   const fresh=pool.filter(s=>!recentTexts.includes(s.text)&&(!s.id||!recent.includes(s.id)))
+   const now=Date.now()
+   const [{story}]=shuffled(fresh.length?fresh:pool).map(story=>({
+     story,score:storyScore(story,known,history,now)+(level-story.level)*.5
+   })).sort((a,b)=>a.score-b.score)
+   recentTexts.push(story.text)
+   recentTexts=recentTexts.slice(-Math.min(20,Math.ceil(pool.length*.6)))
+   return story
  }
 }
 export const glossary={

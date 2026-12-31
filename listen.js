@@ -77,22 +77,43 @@ export function listening({level,state,award,slide,hero,prompt,controls,el,btn,t
  history.push(clip.id)
  if(history.length>tracks.length)history.shift()
  const [,english,question,...choices]=clip.cue||cues[clip.id]
- hero.append(el('div','Listening · Hebrew','label'),prompt)
+ const reps=state.listening[clip.id]?.reps||0
+ const label=el('div',reps>=2?'Listening · Retell':reps?'Listening · Recall':'Listening · Hebrew','label')
+ hero.append(label,prompt)
  prompt.append(soundControls({slide,src:clip.audio||'audio/'+clip.id+'.mp3',el,btn,ended:()=>{
    if(controls.children.length)return
-   controls.append(el('h3',question))
-   for(const choice of shuffled(choices))controls.append(btn(choice,()=>{
-     const right=choice===choices[0]
-     state.listening[clip.id]=review(state.listening[clip.id],right,Date.now())
-     slide.leave();award(right?10:0)
+   function reveal(right,assisted=false){
+     const success=right&&!assisted
+     state.listening[clip.id]=review(state.listening[clip.id],success,Date.now())
+     slide.leave();award(success?10:0)
      const text=el('div',clip.he,'passage')
      text.lang='he';text.dir='rtl'
-     tokens(text,{title:clip.he})
+     tokens(text,{title:clip.he,story:(clip.cue||cues[clip.id])[0]})
      const source=el('a','fekundulo · Tatoeba · CC BY-NC 4.0','link')
      source.href='audio/credits.html'
      source.target='_blank';source.rel='noopener'
-     controls.replaceChildren(el('b',right?'✓ +10 XP':'Answer · '+choices[0],right?'good':'miss'),text,el('div',english),clip.audio?el('small','Yalla · synthetic voice'):source)
-   },'option'))
+     const meaning=el('div',english)
+     meaning.hidden=true
+     const toggle=btn('Show English',()=>{
+       meaning.hidden=!meaning.hidden
+       toggle.textContent=meaning.hidden?'Show English':'Hide English'
+     },'link')
+     const result=success?'✓ +10 XP':right?'With help · Try again soon':'Answer · '+choices[0]
+     controls.replaceChildren(el('b',result,success?'good':'miss'),text,toggle,meaning,
+       clip.audio?el('small','Yalla · synthetic voice'):source)
+     label.textContent='Replay and say it back'
+   }
+   function options(){
+     controls.replaceChildren(el('h3',question))
+     for(const choice of shuffled(choices))controls.append(btn(choice,()=>reveal(choice===choices[0],reps>0),'option'))
+   }
+   if(!reps)return options()
+   const check=btn('Check what I heard',()=>{
+     controls.replaceChildren(el('h3',reps>=2?english:choices[0]),el('small','Did you get the meaning without help?'),
+       btn('I got it',()=>reveal(true),'action'),btn('Try again later',()=>reveal(false),'tile'))
+   },'action')
+   controls.append(el('h3',reps>=2?'Retell the whole sentence in English':question),
+     el('small','Say your answer before checking.'),check,btn('Show choices · practice only',options,'link'))
  }}))
 }
 export function soundControls({slide,src,el,btn,ended}){

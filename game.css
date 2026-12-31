@@ -286,3 +286,13 @@ html[data-theme] header .inspect[aria-pressed=true]{color:var(--paper,#092a24)}
 .story-review .prompt h2{font:700 40px Arial;margin:8px auto}
 .story-review .passage{font-size:clamp(18px,2.6dvh,24px)}
 .story-review .controls .link{min-height:44px}
+.extra-round .prompt h2{font:700 clamp(32px,11vw,56px) Arial;margin:0}
+#page .temple{background:none}
+#page .temple svg{stroke:none;display:block;margin:0 auto;width:auto;max-width:100%;height:clamp(155px,26dvh,235px);max-height:none;border-radius:18px}
+.stone-count{font-size:14px;font-weight:650;margin:10px 0;color:var(--mint)}
+@media(prefers-reduced-motion:no-preference){
+ .temple .last-stone{animation:settle .6s ease-out}
+ .temple .glow{animation:shine 3s ease-in-out infinite alternate}
+ @keyframes settle{from{transform:translateY(-14px);opacity:.25}}
+ @keyframes shine{from{opacity:.5}to{opacity:.96}}
+}

@@ -1,3 +1,4 @@
+import {installExtra,extraMenu,extraCard,extraSource} from './extra.js'
 import {enableWords,resolveWord,choiceLookup} from './lookup.js'
 import {songs} from './songs.js'
 import {releaseInfo} from './updates.js'
@@ -23,8 +24,9 @@ const el=(tag,text='',cls='')=>{
  return node
 }
 const load=name=>fetch('data/'+name+'.json').then(r=>r.json())
-const [dictionary,course]=await Promise.all([load('dictionary'),load('lessons')])
-export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save,counters,cards,data,progress,stars,doc,start,stream,button,show,labels,mix}){
+const [dictionary,course,extras]=await Promise.all([load('dictionary'),load('lessons'),load('extended')])
+installExtra(extras,dictionary)
+export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel,state,save,counters,cards,data,progress,stars,doc,start,stream,button,show,labels,mix}){
  const hooks=data.hooks||{}
  const pronunciation=button('?','inspect',()=>{
    setReading(document.documentElement.dataset.reading==='always'?'tap':'always')
@@ -54,6 +56,13 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
  for(const c of cards){
    if(c.key.startsWith('noun:'))index.set(c.key,c)
    else for(const name of [c.he,c.key])index.set(clean(name),c)
+ }
+ const storyIndex=new Map()
+ function familiar(key){
+   if(state.extraReviews?.[key]?.reps)return true
+   if(!storyIndex.has(key))storyIndex.set(key,resolveWord(key,index,dictionary,glossary).card)
+   const c=storyIndex.get(key)
+   return !!(c&&(locked(c)||state.reviews[c.id]?.reps||state.production[c.id]?.reps||state.sentences[c.id]?.reps))
  }
  function annotate(){
    const selector='.token,.reading button,.branch,.anchor,.big,.pairs [lang=he],.option [lang=he],.tiles .tile,.tile.he,.option'
@@ -143,6 +152,7 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
    if(word){
      content.append(el('h2',word),el('p',[document.documentElement.dataset.reading==='off'?'':t?.t,t?.e,t?.parts,t?.root].filter(Boolean).join(' · ')||c?.en||'No local entry for this form.'))
    }
+   if(t?.level&&t?.pos)content.append(extraSource(t,el))
    if(c){
      const title=el('div','','entry')
      title.append(el('h2',c.he),el('span',c.tr,'tr'),el('h3',c.en),el('p',[c.gender.replace(' · feminine form below',''),c.root].filter(Boolean).join(' · ')))
@@ -223,7 +233,7 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
    screen('Learn','Level '+activeLevel())
    const tools=el('div','','learn-tools')
    tools.append(btn('Due reviews · '+dueCards().length,()=>start('due')),btn('Grammar',grammar),btn('Root trees',()=>start('feed','roots')),btn('Conjugation',()=>start('feed','verb')))
-   page.append(tools)
+   page.append(tools,btn('Extra vocabulary  ›',()=>start('extras'),'link'))
    const menu=el('details','','panel')
    menu.append(el('summary','Browse root families'))
    for(const f of trees)menu.append(btn(f.base.he+' · '+f.base.en,()=>openWord(f.base),'family-link'))
@@ -454,6 +464,11 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
      }})
      return slide
    }
+   if(type==='extra'){
+     slide.classList.add('story','extra-round')
+     extraCard({slide,hero,prompt,controls,el,btn,lookup,state,award,item:card})
+     return slide
+   }
    if(type==='storyReview'){
      slide.classList.add('story','story-review')
      const {word,text,meaning}=card
@@ -535,7 +550,10 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
            if(a.textContent===s.choices[0])a.classList.add('yes')
          }
          if(!correct)b.classList.add('no')
+         state.storyMemory??={}
+         state.storyMemory[s.text]=review(state.storyMemory[s.text],correct,Date.now())
          slide.leave()
+         save()
          if(correct){
            state.stories??={}
            state.stories[s.text]=true
@@ -654,7 +672,8 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
  }
  function open(mode,target){
    if(mode==='practice')return true
-   if(mode==='sets')groups(target)
+   if(mode==='extras')extraMenu({words:extras,state,activeLevel,screen,page,el,btn,lookup,start})
+   else if(mode==='sets')groups(target)
    else if(mode==='grammar')grammar(target)
    else if(mode==='temple'){
      screen('The Temple','Your Hebrew journey')
@@ -672,7 +691,8 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
        results.replaceChildren()
        const seen=new Set()
        if(q)for(const [key,t] of Object.entries(dictionary)){
-         if(key!==q&&!t.e?.toLowerCase().includes(q))continue
+         if(t.pos&&t.key&&key!==t.key)continue
+         if(key!==q&&t.p?.replace(/[^א-ת]/g,'')!==q&&!t.e?.toLowerCase().includes(q))continue
          const c=index.get(t.base||key)
          if(c&&(clean(c.he)===key||c.key===key))continue
          if(seen.has(key))continue
@@ -711,6 +731,14 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
          body.append(el('h2',read?'Read for clues':'Train your ear'),el('p',read?'Use the story to work out unfamiliar words.':'Play at full speed or slow it down.'))
          const hints={hunt:'Pick a meaning, then prove it',context:'Infer a word without choices',story:'Read a scene and answer a question',transfer:'Fill a gap in a new sentence',produce:'Recall a word from memory',listen:'Answer a question by ear',dictation:'Type the word you hear'}
          body.classList.add('practice-menu')
+         const weak=weaknesses()
+         if(read&&weak.length){
+           const row=btn('',()=>start('weak'),'list')
+           const copy=el('div')
+           copy.append(el('b','Trouble spots · '+weak.length),el('small','Repeated misses · '+[...new Set(weak.map(w=>labels[w.type]))].join(' · ')))
+           row.append(copy)
+           body.append(row)
+         }
          for(const t of modes){
            const row=btn('',()=>start('feed',t),'list')
            const copy=el('div')
@@ -728,5 +756,5 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
    }else return false
    return true
  }
- return {focusCard,learningCard,open,reset,attach,lookup,award,afterMatch}
+ return {familiar,focusCard,learningCard,open,reset,attach,lookup,award,afterMatch}
 }

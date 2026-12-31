@@ -120,7 +120,7 @@ function plan(){
  const enabled=sessionType?[sessionType]:mix.filter(t=>state.types?state.types.includes(t):!['listen','dictation'].includes(t))
  const slot=turn++%10
  if(slot===2&&!sessionType){
-   const due=dueCards().find(p=>enabled.includes(p.type)&&p.type!==previous&&
+   const due=[...weaknesses(),...dueCards()].find(p=>enabled.includes(p.type)&&p.type!==previous&&
      !history.slice(-4).includes(p.card.id)&&!queue.some(q=>q.card===p.card))
    if(due){
      history.push(due.card.id)
@@ -134,7 +134,7 @@ function plan(){
  types.push(type)
  if(types.length>3)types.shift()
  if(type==='story'){
-   const card=nextStory(stage,history.slice(-12))
+   const card=nextStory(stage,history.slice(-12),ui.familiar,state.storyMemory)
    if(card.id){history.push(card.id);if(history.length>30)history.shift()}
    return {type,card}
  }
@@ -437,6 +437,12 @@ function dueCards(){
  return ['roots','produce','transfer','dictation','flip'].flatMap(type=>pools[type].filter(c=>track(type)[c.id]?.due<=now)
    .map(card=>({type,card,due:track(type)[card.id].due}))).sort((a,b)=>a.due-b.due)
 }
+function weaknesses(){
+ const seen=new Set()
+ return dueCards().filter(t=>track(t.type)[t.card.id].misses>=2)
+   .sort((a,b)=>track(b.type)[b.card.id].misses-track(a.type)[a.card.id].misses)
+   .filter(t=>!seen.has(t.card.id)&&seen.add(t.card.id)).slice(0,5)
+}
 function start(which,target){
  sessionType=which==="feed"?target:null
  mode=which
@@ -449,13 +455,18 @@ function start(which,target){
  queue=[]
  counters()
  if(ui.open(mode,target))return
- if(mode==='due'){
-   const due=dueCards()
+ if(mode==='extraRound'){
+   target.forEach((word,i)=>ui.learningCard('extra',{word,n:i+1,total:target.length}))
+   message('End of round','Your answers set the next review time.','Extra vocabulary',()=>start('extras'))
+   current=stream.firstChild
+ }else if(mode==='due'||mode==='weak'){
+   const due=mode==='weak'?weaknesses():dueCards()
    for(const [i,task] of due.slice(0,20).entries()){
      const slide=show(task)
      slide.querySelector('.label').textContent=labels[task.type]+' · '+(i+1)+' / '+Math.min(due.length,20)
    }
-   if(due.length)message('End of batch','Skipped cards stay due. Missed words return in a minute.','Check due cards',()=>start('due'))
+   if(mode==='weak')message('Round complete','Missed words come back after a minute.','Back to feed',()=>start('feed'))
+   else if(due.length)message('End of batch','Skipped cards stay due. Missed words return in a minute.','Check due cards',()=>start('due'))
    else message('No cards due','Practice in the feed to build your review deck.','Back to feed',()=>start('feed'))
    current=stream.firstChild
    current.activate?.()
@@ -474,5 +485,5 @@ function start(which,target){
  }
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>start(b.dataset.mode))
-const ui=game({trees,dueCards,schedule,sets,locked,activeLevel,state,save,counters,cards,data,progress,stars,doc,start,stream,button,show,labels,mix})
+const ui=game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel,state,save,counters,cards,data,progress,stars,doc,start,stream,button,show,labels,mix})
 start('feed')

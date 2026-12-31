@@ -1,0 +1,6 @@
+Extra vocabulary in data/extended.json © English Wiktionary contributors, via Kaikki / Wiktextract.
+https://kaikki.org/dictionary/Hebrew/
+Source and author history: https://en.wiktionary.org/wiki/WORD#Hebrew (replace WORD with the entry key).
+Adapted by Yalla: selected entries, shortened and edited definitions, pronunciation edits, and grouping by difficulty using Hermit Dave's FrequencyWords, Hebrew OpenSubtitles 2018.
+https://github.com/hermitdave/FrequencyWords/blob/master/content/2018/he/he_50k.txt
+Adapted data licensed CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/
