@@ -56,9 +56,9 @@ export function companion(el,btn,backToListen,openSong){
        const item={id,lyrics:lyrics.value.trim(),title:title.value.trim()||'Song '+(lessons.length+1)}
        lessons.unshift(item);save();practice(item)
      },'action')
-   view(back(),el('h2','Karaoke'),el('b','YouTube or YouTube Music'),url,error,
+   view(back(),el('h2','Karaoke'),btn('Transcribe a song file',openSong,'tile'),el('b','YouTube or YouTube Music'),url,error,
      lyrics,el('small','Add your own lyrics. LRC timestamps advance automatically. YouTube opens separately.'),
-     submit,options,btn('Use a song file instead',openSong,'link'))
+     submit,options)
  }
  function practice(item){
    const start=item.parts?.[item.index]?.a||0

@@ -265,3 +265,4 @@ main.typing .songs{scroll-padding-block:12px}
 main.typing .songs .companion:has(input[type=url]) :is(small:not(:empty):not([role=alert]),.link,details:not([open])){display:none}
 main.typing .songs .companion:has(input[type=url]){gap:6px}
 main.typing .songs .companion:has(input[type=url]) textarea{height:76px;min-height:76px}
+main.typing .songs .companion:has(input[type=url]) > .tile{display:none}

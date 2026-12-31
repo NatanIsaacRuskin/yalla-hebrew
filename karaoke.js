@@ -34,7 +34,17 @@ export function karaoke(el,btn,player,cues,jump){
    const stamp=Math.floor(c.start/60)+':'+String(Math.floor(c.start%60)).padStart(2,'0')
    picker.append(btn(stamp+'  ·  '+c.he,()=>{picker.open=false;go(i)},'cue-time'))
  }
- box.append(stage,controls,cc,picker)
+ const seek=delta=>{
+   loop=false;repeat.setAttribute('aria-pressed',false)
+   player.currentTime=Math.min(player.duration,Math.max(0,player.currentTime+delta))
+ }
+ const skips=el('div','','transport')
+ const speed=btn('1×',()=>{
+   player.playbackRate=player.playbackRate===1 ? .8 : 1
+   speed.textContent=player.playbackRate===1?'1×':'0.8×'
+ })
+ skips.append(btn('−5s',()=>seek(-5)),speed,btn('+5s',()=>seek(5)))
+ box.append(stage,controls,skips,cc,picker)
  function draw(){
    cc.textContent=['Subtitles off','Hebrew','Hebrew + English'][mode]
    stage.replaceChildren()
