@@ -1,3 +1,4 @@
+import {karaoke} from './karaoke.js'
 const clips=[
  [230489,'Where is Tom playing?',['Inside','Outside','At school'],1,'טום משחק בחוץ.','Tom is playing outside.'],
  [230507,'What does Tom need help with?',['Cleaning his room','Finding his phone','Making dinner'],0,'אני צריך לעזור לטום לנקות את חדרו.','I need to help Tom clean his room.'],
@@ -22,21 +23,42 @@ export function companion(el,btn,pause){
    try{localStorage.setItem(key,JSON.stringify(lessons))}
    catch{warning.textContent='Storage full. Changes may be lost.'}
  }
- let audio
- function stop(){audio?.pause();audio=null}
+ let audio,display
+ function stop(){display?.stop();display=null;audio?.pause();audio=null}
  function view(...nodes){
    stop()
    panel.replaceChildren(...nodes,warning)
  }
  const back=()=>btn('← My lessons',home,'link')
  function home(){
-   view(el('h3','Listening lessons'),btn('Add YouTube link',create,'action'),
+   view(el('h3','Listening lessons'),btn('Try karaoke · Hebrew speech',sing,'action'),
+     el('small','Use your own recording and timed subtitles for songs. YouTube links open separately.'),
+     btn('Add YouTube link',create),
      btn('Try 3 Hebrew clips',()=>demo(0,0)))
    for(const item of lessons){
      const row=btn('',()=>practice(item),'list')
      row.append(el('b',item.title),el('small',item.parts.filter(p=>p.done).length+' / '+item.parts.length))
      panel.append(row)
    }
+ }
+ function sing(){
+   pause()
+   const player=el('audio')
+   player.src='audio/230507.mp3'
+   const lines=[
+     {start:0,he:'אני צריך',en:'I need'},
+     {start:.85,he:'לעזור לטום',en:'to help Tom'},
+     {start:1.65,he:'לנקות את חדרו.',en:'clean his room.'}
+   ].map(c=>({...c,end:Infinity}))
+   view(back(),el('small','LISTEN & REPEAT  /  Tap a line to replay it'))
+   audio=player
+   display=karaoke(el,btn,player,lines,i=>{
+     display.reset()
+     player.currentTime=lines[i].start
+     player.play().catch(()=>{})
+   })
+   panel.append(display.box,player)
+   player.play().catch(()=>{})
  }
  function demo(i,score){
    pause()

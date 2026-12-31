@@ -236,3 +236,18 @@ nav button.active::before{content:"";position:absolute;top:0;left:32%;right:32%;
 .companion a.action{display:grid;place-items:center;text-decoration:none}
 .companion small{font-size:14px;line-height:1.45}
 .companion :empty:is(div,small){display:none}
+main.typing{top:var(--pan);bottom:auto;height:var(--visible);--top:0px;--bottom:0px}
+main.typing :is(nav,header){display:none}
+main.typing #page{padding-block:10px}
+main.typing :is(textarea,input){scroll-margin-block:24px;font-size:max(16px,1em)}
+.karaoke{display:grid;gap:8px;padding:14px;border-radius:22px;background:linear-gradient(150deg,#153a46,#142036);color:#fff;margin:8px 0}
+.lyrics{display:flex;flex-direction:column;justify-content:center;text-align:center;min-height:182px;gap:6px}
+.lyric{padding:6px;font-size:18px;color:#b2c6d2;line-height:1.35;overflow-wrap:anywhere}
+.lyric[aria-current]{font-size:27px;color:#83f4ce;font-weight:700}
+.lyric span,.lyric small{display:block}
+#page .karaoke small{color:#e1ecf3;font-weight:400}
+.transport{display:flex;gap:6px}
+#page .karaoke .tile{background:#ffffff14;color:white;border:1px solid #ffffff38;margin:0;min-height:44px}
+#page .karaoke .transport .tile:nth-child(2),#page .karaoke .tile[aria-pressed=true]{background:#83f4ce;color:#12373a}
+.karaoke summary{text-align:center;cursor:pointer;font-size:14px;padding:5px}
+.cue-time{display:block;width:100%;min-height:44px;border-top:1px solid #ffffff29;overflow-wrap:anywhere}

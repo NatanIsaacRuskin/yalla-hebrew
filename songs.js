@@ -1,3 +1,4 @@
+import {karaoke,parseCues} from './karaoke.js'
 import {companion} from './companion.js'
 const stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 export function songs(body,el,btn,back){
@@ -111,7 +112,38 @@ export function songs(body,el,btn,back){
        save()
      }
      const reveal=btn('Check my notes',()=>{note.hidden=!note.hidden},'link')
-     box.replaceChildren(keep,progress,caption,resume,actions,rates,reveal,note,split,speed,list)
+     const lyrics=el('div'),sub=el('input'),message=el('small')
+     sub.type='file';sub.accept='.srt,.vtt,.lrc,text/plain'
+     sub.setAttribute('aria-label','Timed subtitles')
+     const subtitleKey=key+'/subtitles'
+     let display
+     function attach(text){
+       const cues=parseCues(text).filter(c=>c.start<duration)
+       if(!cues.length){message.textContent='No timed lines found for this recording.';return false}
+       display?.stop()
+       index=-1;loop=false;render()
+       display=karaoke(el,btn,player,cues,i=>{
+         display.reset()
+         index=-1;loop=false;render()
+         player.currentTime=cues[i].start
+         player.play().catch(()=>{})
+       })
+       lyrics.replaceChildren(display.box)
+       message.textContent=cues.length+' lines · Tap a line to jump'
+       return true
+     }
+     sub.onchange=async()=>{
+       const file=sub.files[0]
+       if(!file)return
+       try{
+         const text=await file.text()
+         if(box.contains(sub)&&attach(text)){
+           try{localStorage.setItem(subtitleKey,text)}catch{message.textContent='Subtitles loaded for this session only.'}
+           lyrics.scrollIntoView({block:'nearest'})
+         }
+       }catch{message.textContent='Could not read subtitles.'}
+     }
+     box.replaceChildren(lyrics,el('p','Timed subtitles · SRT, VTT or LRC. Put English below Hebrew or after |.'),sub,message,keep,progress,caption,resume,actions,rates,reveal,note,split,speed,list)
      const score=i=>data.scores[cuts[i]]||0
      function render(){
        const parts=cuts.slice(0,-1)
@@ -134,6 +166,7 @@ export function songs(body,el,btn,back){
        }))
      }
      function play(i){
+       display?.reset(true)
        index=i;heard=false;loop=i>=0
        note.hidden=true
        note.value=data.notes?.[cuts[i]]||''
@@ -161,8 +194,11 @@ export function songs(body,el,btn,back){
        }else player.pause()
      }
      player.ontimeupdate=player.onended=boundary
-     stop=()=>{player.ontimeupdate=player.onended=player.onloadedmetadata=null}
+     stop=()=>{display?.stop();player.ontimeupdate=player.onended=player.onloadedmetadata=null}
      render()
+     const savedText=localStorage.getItem(subtitleKey)
+     if(savedText)attach(savedText)
+     title.scrollIntoView({block:'start'})
    }
    url=URL.createObjectURL(file)
    player.src=url
