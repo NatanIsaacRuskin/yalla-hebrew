@@ -216,6 +216,25 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
  }
  function settings(){
    screen('Feed settings','Choose your games')
+   const themes=el('div','','reading-options themes')
+   function renderTheme(){
+     for(const control of themes.children){
+       const selected=control.value===document.documentElement.dataset.theme
+       control.className=selected?'on':'link'
+       control.setAttribute('aria-pressed',selected)
+     }
+   }
+   for(const name of ['Light','Dark']){
+     const control=btn(name,()=>{
+       window.applyTheme(control.value)
+       localStorage.setItem('yalla-theme',control.value)
+       renderTheme()
+     })
+     control.value=name.toLowerCase()
+     themes.append(control)
+   }
+   renderTheme()
+   page.append(el('h3','Appearance'),themes)
    const readings=el('div','','reading-options')
    function renderReading(){
      readings.replaceChildren()

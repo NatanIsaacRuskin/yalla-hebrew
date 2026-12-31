@@ -1,0 +1,43 @@
+.reading-options.themes{grid-template-columns:1fr 1fr}
+.themes button{min-height:44px}
+:root[data-theme=light]{
+ color-scheme:light;--mint:#006957;--dim:#50657a;--paper:#f5faf9;--ink:#142f3b;--edge:#cbdeda;
+ background:#e5efed;color:var(--ink)
+}
+html[data-theme=light] body,html[data-theme=light] main{background:var(--paper)}
+html[data-theme=light] header,html[data-theme=light] nav{background:#fff;border-color:var(--edge)}
+html[data-theme=light] header{border-bottom:1px solid var(--edge)}
+@media(display-mode:standalone){
+ html[data-theme=light] header{background:linear-gradient(to bottom,#183340 env(safe-area-inset-top),white env(safe-area-inset-top))}
+}
+[data-theme=light] #stats span,[data-theme=light] #stream .next{color:var(--dim)}
+[data-theme=light] #stats b,[data-theme=light] #stream [data-game=meaning] .label{background:#ddf6ec;border-color:#b0e5d4}
+[data-theme=light] #stream article,[data-theme=light] #stream article.learning,[data-theme=light] #stream [data-game=meaning]{
+ background:radial-gradient(ellipse at 18% 20%,var(--tint,#d4f4ea),transparent 56%),linear-gradient(155deg,#f9fcff,#edf3fc 47%,var(--paper) 86%)
+}
+[data-theme=light] :is(.hunt,[data-game=verb],[data-game=gender]){--tint:#e9e3fa}
+[data-theme=light] :is(.focus,[data-game=flip]){--tint:#ffecd3}
+[data-theme=light] .listen .hero{background:none}
+[data-theme=light] :is(.inspect,.save,.link,.tr,.tf,.details,.learning p,.form b,small,.overview,.goals div,.step summary:after){color:var(--dim)}
+[data-theme=light] #page p,[data-theme=light] #sheet p,[data-theme=light] #page .practice-menu .list small,[data-theme=light] [data-game=meaning] .prompt:not(.pronounced)::after{color:var(--dim)}
+[data-theme=light] .details b{color:var(--ink)}
+[data-theme=light] :is(.inspect,.answer,.reading-options,.overview,.release){border-color:#aec6c5}
+[data-theme=light] #page,[data-theme=light] #sheet{background:linear-gradient(#e2f4ef,var(--paper) 360px);border-color:var(--edge)}
+[data-theme=light] #sheet{box-shadow:0 -120px 140px #18354a55}
+[data-theme=light] :is(.option,.tile,.panel,.setting,.study,.form,.list,.step,.branch,input,textarea),[data-theme=light] #stream [data-game=meaning] .option:not(.yes,.no){
+ color:var(--ink);background:white;border-color:var(--edge);box-shadow:0 3px 8px #18354a08
+}
+[data-theme=light] .option i,[data-theme=light] #stream [data-game=meaning] .option:not(.yes,.no) i,[data-theme=light] :is(#close,.step summary b,.bubble,.coach){background:#e7eff5;color:#385369}
+[data-theme=light] :is(.goals,.bubble.mine,.daily,.reading-options .on,.practice-menu .list:first-of-type){background:#d9f2e9;color:#075448;border-color:#a8d7c8}
+[data-theme=light] :is(.action,.branch[aria-pressed=true],.level-tabs .on,.step.current summary b,#update-ready){background:var(--mint);color:white;border-color:var(--mint)}
+[data-theme=light] :is(.rt,.xp-line,.family .stem){color:#934900}
+[data-theme=light] .study p,[data-theme=light] .context mark{background:#ffedcc;color:#784209!important}
+[data-theme=light] :is(.sub,.rule .token,.on,.link:hover){color:var(--mint)}
+[data-theme=light] .yes{background:#d6f7e6;color:#00593c;border-color:#38a77d}
+[data-theme=light] .no{background:#ffe6e5;color:#9c2637;border-color:#d76d75}
+[data-theme=light] .miss{color:#af213a}
+[data-theme=light] .selected{background:#daecff;border-color:#3883c4}
+[data-theme=light] .step.current{border-color:#28997c}
+[data-theme=light] progress{accent-color:var(--mint)}
+[data-theme=light] .temple{background:radial-gradient(ellipse,#e4c59799,transparent 70%)}
+[data-theme=light] #update-ready{box-shadow:0 0 0 100vmax white}

@@ -1,16 +1,23 @@
 <!doctype html>
-<html lang="en" data-reading="tap">
+<html lang="en" data-reading="tap" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b101b">
+<meta name="theme-color" content="#f5faf9">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>
+function applyTheme(theme){
+ document.documentElement.dataset.theme=theme
+ document.querySelector('meta[name="theme-color"]').content=theme==='dark'?'#0b101b':'#f5faf9'
+}
+try{if(localStorage.getItem('yalla-theme')==='dark')applyTheme('dark')}catch{}
+</script>
 <title>Yalla · Tel Aviv Word Bank</title>
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="feed.css"><link rel="stylesheet" href="game.css">
+<link rel="stylesheet" href="feed.css"><link rel="stylesheet" href="game.css"><link rel="stylesheet" href="light.css">
 <script src="claude-shim.js"></script>
 <script type="module" src="feed.js"></script>
 </head>

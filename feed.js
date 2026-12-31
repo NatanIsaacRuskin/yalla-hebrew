@@ -206,7 +206,7 @@ slide.nextElementSibling?.scrollIntoView({behavior:matchMedia('(prefers-reduced-
      for(const [word,right] of answers){
        schedule(word,right,type)
      }
-     feedback.innerHTML=type==='match'?'<b class="good">'+explain+'</b>':(correct?'<b class="good">Correct · +'+points+' XP'+(combo>1?' · '+combo+' in a row':'')+'</b>':'<b style="color:#ff9ca8">Keep practicing</b>')+'<span>'+explain+'</span>'
+     feedback.innerHTML=type==='match'?'<b class="good">'+explain+'</b>':(correct?'<b class="good">Correct · +'+points+' XP'+(combo>1?' · '+combo+' in a row':'')+'</b>':'<b class="miss">Keep practicing</b>')+'<span>'+explain+'</span>'
    }
    counters()
    save()
