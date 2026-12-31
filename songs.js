@@ -10,7 +10,33 @@ export function songs(body,el,btn,back){
  const player=el('audio')
  player.controls=true;player.hidden=true
  const box=el('div')
- body.append(discover,el('p','Choose an audio file from your phone to practice. Audio stays on this device. Reopen the file to resume.'),input,player,box)
+ const shelf=el('div'),notice=el('p'),title=el('h3')
+ body.append(el('p','Choose a recording from Files. Save a copy here for offline practice.'),input,notice,shelf,title,player,box,discover)
+ const storage=()=>caches.open('yalla-recordings')
+ async function refresh(){
+   try{
+     const cache=await storage()
+     const rows=(await cache.keys()).map(request=>{
+       const name=decodeURIComponent(new URL(request.url).pathname.split('/').pop())
+       const row=el('div','','row')
+       row.append(btn(name,async()=>{
+         try{
+           const response=await cache.match(request)
+           openTrack(new File([await response.blob()],name,{type:response.headers.get('content-type')}),true)
+         }catch{notice.textContent='Choose this recording from Files again.'}
+       },'tile'),btn('Remove',async()=>{
+         try{
+           await cache.delete(request)
+           notice.textContent='Removed the offline copy. Your section progress is saved.'
+           refresh()
+         }catch{notice.textContent='Could not remove this recording.'}
+       },'link'))
+       return row
+     })
+     shelf.replaceChildren(...(rows.length?[el('h3','On this device'),...rows]:[]))
+   }catch{notice.textContent='Offline storage unavailable. You can still play a file.'}
+ }
+ refresh()
  let url,stop=()=>{}
  function dispose(){
    stop();player.pause()
@@ -20,7 +46,13 @@ export function songs(body,el,btn,back){
  input.onchange=()=>{
    const file=input.files[0]
    if(!file)return
+   input.value=''
+   openTrack(file,false)
+ }
+ function openTrack(file,saved){
    dispose()
+   notice.textContent=''
+   title.textContent=file.name
    box.replaceChildren(el('small','Opening audio…'))
    player.hidden=false
    player.onerror=()=>{if(url)box.replaceChildren(el('p','Couldn’t open this recording. Try an MP3 or M4A.'))}
@@ -55,13 +87,37 @@ export function songs(body,el,btn,back){
        delete data.scores[cuts[at-1]]
        cuts.splice(at,0,t);save();player.pause();index=-1;render()
      },'link')
-     box.replaceChildren(progress,caption,actions,rates,split,speed,list)
+     const keep=btn('Save on this device',async()=>{
+       keep.disabled=true
+       try{
+         const cache=await storage()
+         const path=new URL('./recordings/'+file.size+'/'+encodeURIComponent(file.name),location.href)
+         await cache.put(path,new Response(file))
+         keep.hidden=true
+         refresh()
+       }catch{keep.disabled=false;notice.textContent='Could not save the audio. Check available storage.'}
+     },'link')
+     keep.hidden=saved
+     const resume=btn('Practice next section',()=>play(cuts.slice(0,-1).findIndex((_,i)=>score(i)<2)),'action')
+     const note=el('textarea')
+     note.placeholder='Meaning or words to remember'
+     note.setAttribute('aria-label',note.placeholder)
+     note.oninput=()=>{
+       data.notes??={}
+       data.notes[cuts[index]]=note.value
+       save()
+     }
+     const reveal=btn('Check my notes',()=>{note.hidden=!note.hidden},'link')
+     box.replaceChildren(keep,progress,caption,resume,actions,rates,reveal,note,split,speed,list)
      const score=i=>data.scores[cuts[i]]||0
      function render(){
        const parts=cuts.slice(0,-1)
        const done=parts.filter((_,i)=>score(i)>=2).length
        progress.textContent=done+' / '+parts.length+' sections understood twice'
        caption.textContent=index<0?'Tap a section to loop it. Explain what you heard, then rate it.':stamp(cuts[index])+' – '+stamp(end)+' · '+(heard?'How much did you catch?':'Listen through once to rate.')
+       resume.hidden=index>=0||done===parts.length
+       reveal.hidden=index<0
+       if(index<0)note.hidden=true
        repeat.disabled=index<0
        repeat.textContent=loop&&index>=0?'Loop on':'Loop off'
        repeat.setAttribute('aria-pressed',index>=0&&loop)
@@ -76,6 +132,8 @@ export function songs(body,el,btn,back){
      }
      function play(i){
        index=i;heard=false;loop=i>=0
+       note.hidden=true
+       note.value=data.notes?.[cuts[i]]||''
        player.playbackRate=i<0||score(i)>0?1:player.playbackRate
        speed.textContent=player.playbackRate===1?'Slow · 0.8×':'Normal · 1×'
        end=i<0?duration:cuts[i+1]

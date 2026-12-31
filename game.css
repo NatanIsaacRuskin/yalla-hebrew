@@ -229,3 +229,4 @@ nav button.active::before{content:"";position:absolute;top:0;left:32%;right:32%;
 .songs .row{margin-top:10px}
 .songs button[aria-pressed=true]{border-color:var(--mint);box-shadow:inset 3px 0 var(--mint)}
 .songs button:disabled{opacity:.55}
+.songs textarea{width:100%;min-height:5em;font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:12px;padding:10px}.songs :is(h3,.tile){overflow-wrap:anywhere;min-width:0}
