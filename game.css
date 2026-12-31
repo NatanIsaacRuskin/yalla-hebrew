@@ -214,7 +214,7 @@ nav button.active::before{content:"";position:absolute;top:0;left:32%;right:32%;
 #stream [data-game=meaning] .next{min-height:44px;margin-bottom:1dvh}
 @media(min-height:740px){
  #stream [data-game=meaning] .option{min-height:7.1dvh}
- [data-reading=tap] [data-game=meaning] .prompt:not(.pronounced)::after{content:'Tap for pronunciation';display:block;margin-top:18px;color:#bdcddd;font-size:13px}
+ [data-reading=tap] [data-game=meaning] .prompt:not(.pronounced)::after{content:'Tap ? for pronunciation';display:block;margin-top:18px;color:#bdcddd;font-size:13px}
 }
 .release{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #263a51;padding:4px 0 12px}
 .release small{display:block;font-size:12px}
@@ -273,3 +273,12 @@ main.typing .songs .companion:has(input[type=url]) > .tile{display:none}
 .lyric{position:relative;padding-inline:32px}
 .lyric .jump-line{position:absolute;left:0;top:50%;transform:translateY(-50%);width:34px;height:42px;font-size:21px}
 .token{padding:0;background:none}
+
+header .inspect{position:relative;inset:auto;margin-left:auto;margin-right:14px;flex:none}
+header .inspect[aria-pressed=true]{background:var(--mint);color:var(--paper,#092a24)}
+[data-reading=always] [data-sound]::after{content:attr(data-sound);display:block;direction:ltr;unicode-bidi:isolate;font:500 13px/1.25 system-ui;color:inherit;opacity:.85;white-space:normal}
+[data-reading=always] .token[data-sound]{display:inline-block;vertical-align:middle}
+[data-reading=always] .passage .token[data-sound]{margin-block:3px}
+[data-reading=always] .token[data-sound]::after{white-space:nowrap}
+html[data-theme] header .inspect[aria-pressed=true]{color:var(--paper,#092a24)}
+:is(.option,.branch,.tile.he,.pairs .tile,.tiles .tile){-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}

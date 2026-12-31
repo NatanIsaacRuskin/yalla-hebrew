@@ -52,3 +52,39 @@ export function resolveWord(key,index,dictionary,glossary,hint){
  }
  return {word}
 }
+
+// Live choices must still answer on a normal tap. A stationary hold inspects
+// the word under the finger without firing the choice's click handler.
+export function choiceLookup(root,lookup){
+ let pending,held
+ function cancel(){if(pending)clearTimeout(pending.timer);pending=null}
+ root.addEventListener('pointerdown',e=>{
+   cancel();if(held)delete held.dataset.inspecting
+   held=null
+   const choice=e.target.closest('button:is(.option,.branch,.tile.he,.pairs .tile,.tiles .tile)')
+   if(!choice||!/[א-ת]/.test(choice.textContent))return
+   const {clientX:x,clientY:y}=e
+   const pos=document.caretPositionFromPoint?.(x,y)
+   const range=pos?null:document.caretRangeFromPoint?.(x,y)
+   const text=pos?.offsetNode||range?.startContainer
+   const offset=pos?.offset??range?.startOffset
+   let word=choice.textContent.match(/[א-ת][א-ת֑-ׇ]*/)?.[0]
+   if(text?.nodeType===3&&choice.contains(text)){
+     const part=[...text.data.matchAll(/[א-ת][א-ת֑-ׇ]*/g)].find(m=>m.index<=offset&&m.index+m[0].length>=offset)
+     if(part)word=part[0]
+   }
+   pending={x,y,timer:setTimeout(()=>{
+     if(!choice.isConnected)return
+     held=choice;choice.dataset.inspecting=''
+     lookup(word,{title:choice.textContent})
+   },450)}
+ })
+ root.addEventListener('pointermove',e=>{
+   if(pending&&Math.hypot(e.clientX-pending.x,e.clientY-pending.y)>10)cancel()
+ })
+ for(const type of ['pointerup','pointercancel','scroll'])root.addEventListener(type,cancel,true)
+ root.addEventListener('contextmenu',e=>{if(pending||held)e.preventDefault()})
+ root.addEventListener('click',e=>{
+   if(held?.contains(e.target)){e.preventDefault();e.stopImmediatePropagation();delete held.dataset.inspecting;held=null}
+ },true)
+}

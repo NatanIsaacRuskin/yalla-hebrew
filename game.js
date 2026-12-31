@@ -1,4 +1,4 @@
-import {enableWords,resolveWord} from './lookup.js'
+import {enableWords,resolveWord,choiceLookup} from './lookup.js'
 import {songs} from './songs.js'
 import {releaseInfo} from './updates.js'
 import {familyGame} from './families.js'
@@ -26,28 +26,66 @@ const load=name=>fetch('data/'+name+'.json').then(r=>r.json())
 const [dictionary,course]=await Promise.all([load('dictionary'),load('lessons')])
 export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save,counters,cards,data,progress,stars,doc,start,stream,button,show,labels,mix}){
  const hooks=data.hooks||{}
- const setReading=()=>document.documentElement.dataset.reading=state.reading||'tap'
- setReading()
+ const pronunciation=button('?','inspect',()=>{
+   setReading(document.documentElement.dataset.reading==='always'?'tap':'always')
+ })
+ $('header').insertBefore(pronunciation,$('#stats'))
+ function setReading(mode=state.reading||'tap'){
+   document.documentElement.dataset.reading=mode
+   pronunciation.setAttribute('aria-pressed',mode==='always')
+   pronunciation.setAttribute('aria-label',mode==='always'?'Hide transliteration':'Show transliteration')
+   if(mode==='always')annotate()
+ }
  state.recalls??={}
  const award=n=>{state.xp+=n;save();counters()}
- const index=new Map()
+ const index=new Map(),sounds=new Map()
+ const relatives=new Map(trees.flatMap(f=>f.nodes.map(n=>[n.he,n])))
  for(const c of cards){
    const table=el('div')
    table.innerHTML=c.table
-   for(const form of table.querySelectorAll('.he'))if(!index.has(clean(form.textContent)))index.set(clean(form.textContent),c)
+   for(const form of table.querySelectorAll('.he')){
+     const key=clean(form.textContent)
+     if(!index.has(key))index.set(key,c)
+     const sound=form.parentElement.querySelector('.tr')?.textContent
+     if(sound&&!sounds.has(key))sounds.set(key,sound)
+   }
+   sounds.set(clean(c.he),c.tr)
  }
  for(const c of cards)for(const name of [c.he,c.key])index.set(clean(name),c)
+ function annotate(){
+   const selector='.token,.reading button,.branch,.anchor,.big,.pairs [lang=he],.option [lang=he],.tiles .tile,.tile.he,.option'
+   for(const node of (page.hidden?stream:page).querySelectorAll(selector)){
+     if(node.closest('h1')||node.querySelector('[lang=he]')||!/[א-ת]/.test(node.textContent))continue
+     const text=node.textContent.trim()
+     const sound=relatives.get(text)?.tr||text.split(/\s+/).map(w=>{
+       const k=clean(w)
+       if(!k)return ''
+       return resolveWord(k,index,dictionary,glossary).word?.t||sounds.get(k)||'…'
+     }).join(' ')
+     if(sound&&sound!=='…')node.dataset.sound=sound
+     else delete node.dataset.sound
+   }
+ }
+ let pending=false
+ const reader=new MutationObserver(()=>{
+   if(document.documentElement.dataset.reading!=='always'||pending)return
+   pending=true
+   queueMicrotask(()=>{pending=false;annotate()})
+ })
+ for(const root of [stream,page])reader.observe(root,{childList:true,subtree:true})
+ setReading()
  let preview
  function close(){preview=null;sheet.classList.remove('quick');sheet.hidden=true;content.replaceChildren()}
  enableWords([stream,page],lookup)
+ for(const root of [stream,page])choiceLookup(root,lookup)
  stream.addEventListener('scroll',()=>{if(preview)close()})
  document.addEventListener('click',e=>{
-   if(preview&&!sheet.contains(e.target)&&!e.target.closest('.token,.reading button,.answer-key'))close()
+   if(preview&&!e.target.closest('[data-inspecting]')&&!sheet.contains(e.target)&&!e.target.closest('.token,.reading button,.answer-key,.big,.anchor,.branch,.study,.daily,.family-link,.word-link'))close()
  },true)
  $('#close').onclick=close
  document.addEventListener('keydown',e=>{if(e.key==='Escape')close()})
  let stopSong
- function reset(){stopSong?.();stopSong=null;rootRound=0;stopAudio();close();page.classList.remove('writer');page.hidden=true;page.replaceChildren();stream.hidden=false}
+ function reset(){setReading();stopSong?.();stopSong=null;rootRound=0;stopAudio();close();page.classList.remove('writer');page.hidden=true;page.replaceChildren();stream.hidden=false}
  function screen(title,sub){
    stream.hidden=true;page.hidden=false;page.scrollTop=0
    page.replaceChildren(el('div',sub,'label'),el('h2',title))
@@ -62,9 +100,11 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
      n.replaceWith(...n.data.split(/([א-ת֑-ׇ]+)/g).map((part,i)=>i%2?btn(part,()=>lookup(part,context),'token'):part))
    }
  }
+ const openWord=c=>lookup(c.he,c,{e:c.en,t:c.tr},c)
  function lookup(word,context,t,known){
    const key=clean(word)
-   const {card:c,word:entry}=known?{card:known,word:t}:resolveWord(key,index,dictionary,glossary,t)
+   const relative=relatives.get(word)
+   const {card:c,word:entry}=known?{card:known,word:t}:relative?{card:index.get(key)?.he===word?index.get(key):null,word:{e:relative.en,t:relative.tr,parts:relative.kind,root:relative.family.base.root}}:resolveWord(key,index,dictionary,glossary,t)
    const expand=()=>detail(c,word,entry,context,true)
    if(preview===word)return expand()
    preview=word
@@ -73,7 +113,7 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
    const face=el('b',word)
    face.lang='he';face.dir='rtl'
    summary.append(face,el('span',entry?.e||c?.en||'No local translation'))
-   const extra=[state.reading==='off'?'':entry?.t||c?.tr,entry?.root||c?.root].filter(Boolean)
+   const extra=[document.documentElement.dataset.reading==='off'?'':entry?.t||sounds.get(key)||c?.tr,entry?.root||c?.root].filter(Boolean)
    if(extra.length)summary.append(el('small',extra.join(' · ')))
    summary.append(el('strong',c?.table?'Full card & forms  ›':'Word details  ›'))
    content.replaceChildren(summary)
@@ -84,7 +124,7 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
    sheet.hidden=false
    content.replaceChildren()
    if(word){
-     content.append(el('h2',word),el('p',[state.reading==='off'?'':t?.t,t?.e,t?.parts,t?.root].filter(Boolean).join(' · ')||c?.en||'No local entry for this form.'))
+     content.append(el('h2',word),el('p',[document.documentElement.dataset.reading==='off'?'':t?.t,t?.e,t?.parts,t?.root].filter(Boolean).join(' · ')||c?.en||'No local entry for this form.'))
    }
    if(c){
      const title=el('div','','entry')
@@ -130,14 +170,10 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
    const head=slide.querySelector('h1')
    if(head){
      const word=btn(c.he,()=>{
-       head.parentElement.classList.add('pronounced')
        lookup(c.he,c,{e:c.en,t:c.tr},c)
      },'token')
      head.replaceChildren(word)
    }
-   const inspect=btn('?',()=>detail(c),'inspect')
-   inspect.setAttribute('aria-label','Word details and Ask AI')
-   if(type!=='match')slide.querySelector('.hero').append(inspect)
    const controls=slide.querySelector('.controls')
    const decorate=()=>{
      for(const node of controls.querySelectorAll('.details'))tokens(node,c)
@@ -172,13 +208,13 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
    page.append(tools)
    const menu=el('details','','panel')
    menu.append(el('summary','Browse root families'))
-   for(const f of trees)menu.append(btn(f.base.he+' · '+f.base.en,()=>detail(f.base),'family-link'))
+   for(const f of trees)menu.append(btn(f.base.he+' · '+f.base.en,()=>openWord(f.base),'family-link'))
    page.append(menu,el('h3','Word sets'))
    const active=list.find(g=>g.id===state.setId&&count(g)<g.words.length)||list.find(g=>count(g)<g.words.length)||list[0]
    const day=new Date()
    const available=cards.filter(c=>c.level<=activeLevel())
    const daily=available[Math.floor(Date.UTC(day.getFullYear(),day.getMonth(),day.getDate())/86400000)%available.length]
-   page.append(btn('Word of the day   ·   '+daily.he+'   ›',()=>detail(daily),'daily'),
+   page.append(btn('Word of the day   ·   '+daily.he+'   ›',()=>openWord(daily),'daily'),
      btn('Practice · '+active.title,()=>adaptive(active),'action'),el('p','Try from memory first. Missed words come back with help. Tap any set to study it or choose your own drill.'))
    levels(selected,groups)
    list.forEach((g,i)=>{
@@ -191,9 +227,9 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
    group=g;state.setId=g.id;save()
    screen(g.title,'Study')
    page.append(btn('Adaptive practice',()=>adaptive(g),'action'))
-   page.append(btn('← All sets',()=>groups(g.level),'link'),el('p','Tap a word for its forms, example and memory hook.'))
+   page.append(btn('← All sets',()=>groups(g.level),'link'),el('p','Tap a word for its meaning. Tap again for forms, examples and your hook.'))
    for(const c of g.words){
-     const b=btn('',()=>detail(c),'study')
+     const b=btn('',()=>openWord(c),'study')
      b.append(el('small',(locked(c)?'Locked  ·  ':'')+(state.recalls[c.id]||0)+'/3 recalls'),el('h2',c.he),el('span',c.tr,'tr'),el('h3',c.en),el('small',[c.gender.replace(' · feminine form below',''),c.root].filter(Boolean).join(' · ')))
      if(hooks[c.key]||c.hook)b.append(el('p',hooks[c.key]||c.hook))
      page.append(b)
@@ -227,7 +263,7 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
    panel.append(el('small',count(group)+' mastered · '+(state.recalls[c.id]||0)+' / 3 for this word'),el('h2',c.en),el('p','Say or think the Hebrew first.'))
    const reveal=btn('Reveal Hebrew',()=>{
      reveal.remove()
-     panel.append(btn(c.he,()=>detail(c),'big'),el('p',c.tr,'tr'),el('p',c.root),el('p',hooks[c.key]||c.hook))
+     panel.append(btn(c.he,()=>openWord(c),'big'),el('p',c.tr,'tr'),el('p',c.root),el('p',hooks[c.key]||c.hook))
      const rate=ok=>{
        recordRecall(c,ok)
        recall()
@@ -271,7 +307,7 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
      }
    }
    renderReading()
-   page.append(el('h3','Transliteration'),readings,el('p','On tap shows pronunciation first. Tap again for meaning and forms.'),el('h3','Question types'))
+   page.append(el('h3','Transliteration'),readings,el('p','Tap ? for pronunciation. Tap a Hebrew word for its meaning, then tap again for forms and Ask AI. Hold a Hebrew answer choice to look it up.'),el('h3','Question types'))
    const choices=[...new Set(mix)]
    const active=new Set(state.types||choices.filter(t=>!['listen','dictation'].includes(t)))
    function redraw(){
@@ -317,7 +353,7 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
    start('practice')
    const slide=el('article','','learning focus')
    stream.append(slide)
-   adaptiveCard({slide,g,state,locked,el,btn,detail,hooks,recordRecall,save,done:finished=>finished?start('sets',g.level):adaptive(g),match:()=>{group=g;match()}})
+   adaptiveCard({slide,g,state,locked,el,btn,detail:openWord,hooks,recordRecall,save,done:finished=>finished?start('sets',g.level):adaptive(g),match:()=>{group=g;match()}})
  }
  function focusCard(){
    const slide=el('article','','learning focus')
@@ -329,7 +365,7 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
      const g=available.find(g=>g.id===state.setId)||available[0]||pick(sets.filter(g=>g.level===activeLevel()))
      const words=g.words
      state.setId=g.id
-     adaptiveCard({slide,g,state,locked,el,btn,detail,hooks,recordRecall,save,match:()=>{
+     adaptiveCard({slide,g,state,locked,el,btn,detail:openWord,hooks,recordRecall,save,match:()=>{
        slide.className='compact training'
        show({type:'match',card:words[0],group:shuffled(words),existing:slide,onMatched:button=>{
          button.textContent='Back to practice · Swipe up ↑'
@@ -359,7 +395,7 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
    if(['dictation','transfer'].includes(type)){
      const item=card.human?card:passages.find(p=>p.id===card.id)
      slide.classList.add('story','context','drill')
-     exercise({type,slide,item,c:card,hero,prompt,controls,el,btn,detail,grade:right=>{
+     exercise({type,slide,item,c:card,hero,prompt,controls,el,btn,detail:openWord,grade:right=>{
        slide.leave()
        schedule(card,right,type)
        award(right?10:0)
@@ -368,7 +404,7 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
    }
    if(type==='roots'){
      slide.classList.add('story','hunt','root-game')
-     familyGame({node:card,reverse:rootRound++%2===1,hero,prompt,controls,el,btn,detail,grade:right=>{
+     familyGame({node:card,reverse:rootRound++%2===1,hero,prompt,controls,el,btn,detail:openWord,grade:right=>{
        slide.leave()
        schedule(card,right,type)
        award(right?10:0)
@@ -560,7 +596,7 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
        const q=search.value.trim().toLowerCase().replace(/[\u0591-\u05c7]/g,"")
        results.replaceChildren()
        for(const c of cards.filter(c=>!q||clean(c.he).includes(q)||c.en.toLowerCase().includes(q)||c.key.includes(q)))
-         results.append(btn(c.he+' · '+c.en,()=>detail(c),'list'))
+         results.append(btn(c.he+' · '+c.en,()=>openWord(c),'list word-link'))
        if(!results.children.length)results.append(el('p','No matches'))
      }
      const dictionaryPanel=el('details','','panel')
