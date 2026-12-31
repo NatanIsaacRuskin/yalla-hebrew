@@ -282,3 +282,7 @@ header .inspect[aria-pressed=true]{background:var(--mint);color:var(--paper,#092
 [data-reading=always] .token[data-sound]::after{white-space:nowrap}
 html[data-theme] header .inspect[aria-pressed=true]{color:var(--paper,#092a24)}
 :is(.option,.branch,.tile.he,.pairs .tile,.tiles .tile){-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.story-save{margin-top:8px;min-height:40px;color:var(--mint)}
+.story-review .prompt h2{font:700 40px Arial;margin:8px auto}
+.story-review .passage{font-size:clamp(18px,2.6dvh,24px)}
+.story-review .controls .link{min-height:44px}

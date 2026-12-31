@@ -181,6 +181,7 @@ function face(c){
 }
 function show({card:c,type,group,onMatched,existing}){
  if(type==='focus')return ui.focusCard()
+ if(type==='storyReview')return ui.learningCard(type,c)
  if(['roots','hunt','transfer','dictation','listen','story','grammar','write','context'].includes(type))return ui.learningCard(type,c)
  const slide=existing||document.createElement('article')
  slide.dataset.game=type
@@ -386,9 +387,23 @@ slide.nextElementSibling?.scrollIntoView({behavior:matchMedia('(prefers-reduced-
  if(!existing)stream.append(slide)
  return slide
 }
+let storyGap=0
 function fill(){
  while(queue.length<20)queue.push(plan())
- while(stream.children.length<lastIndex+4&&queue.length)show(queue.shift())
+ while(stream.children.length<lastIndex+4&&queue.length){
+   const storiesOn=sessionType?sessionType==='story':!state.types||state.types.includes('story')
+   const next=storiesOn&&storyGap>=3&&Object.values(state.storyWords||{})
+     .filter(w=>w.level<=stage&&w.due<=Date.now()&&
+       ![...stream.children].slice(lastIndex).some(slide=>slide.storyWord===w))
+     .sort((a,b)=>a.due-b.due)[0]
+   if(next){
+     show({type:'storyReview',card:next}).storyWord=next
+     storyGap=0
+   }else{
+     show(queue.shift())
+     storyGap++
+   }
+ }
 }
 function scroll(){
  if(stream.hidden||mode==='practice'||!current)return
@@ -430,7 +445,7 @@ function start(which,target){
  for(const child of stream.children)child.dispose?.()
  ui.reset()
  stream.replaceChildren()
- turn=combo=lastIndex=0
+ storyGap=turn=combo=lastIndex=0
  queue=[]
  counters()
  if(ui.open(mode,target))return

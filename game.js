@@ -120,6 +120,20 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
    if(extra.length)summary.append(el('small',extra.join(' · ')))
    summary.append(el('strong',c?.table?'Full card & forms  ›':'Word details  ›'))
    content.replaceChildren(summary)
+   const meaning=entry?.e||c?.en
+   if(context?.story&&meaning){
+     const deck=state.storyWords??={}
+     const key=word+'|'+context.title
+     const toggle=btn('',()=>{
+       if(deck[key])delete deck[key]
+       else deck[key]={word,meaning,text:context.title,level:context.story,due:Date.now()}
+       save()
+       refresh()
+     },'link story-save')
+     function refresh(){toggle.textContent=deck[key]?'✓ In story review · Remove':'＋ Quiz me later'}
+     refresh()
+     content.append(toggle)
+   }
    sheet.hidden=false;sheet.scrollTop=0
  }
  function detail(c,word='',t=null,context,expanded=false){
@@ -440,6 +454,62 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
      }})
      return slide
    }
+   if(type==='storyReview'){
+     slide.classList.add('story','story-review')
+     const {word,text,meaning}=card
+     const key=word+'|'+text
+     const label=el('div','From your stories','label')
+     const face=el('h2',word)
+     face.lang='he'
+     hero.append(label,prompt)
+     prompt.append(face)
+     const passage=el('div',text,'passage')
+     passage.lang='he';passage.dir='rtl'
+     let helped=false
+     face.replaceChildren(btn(word,()=>{
+       helped=true
+       lookup(word,{title:text})
+     },'token'))
+     const hint=btn('Show original story',()=>{
+       helped=true
+       hint.remove()
+       prompt.append(passage)
+     },'link')
+     const reveal=btn('Reveal meaning',()=>{
+       face.replaceChildren(btn(word,()=>lookup(word,{title:text}),'token'))
+       prompt.append(passage)
+       tokens(passage,{title:text})
+       const row=el('div','','row')
+       const answer=(right)=>{
+         if(state.storyWords[key]!==card){controls.replaceChildren(el('p','Removed from story review'));return}
+         const success=right&&!helped
+         const result=review(card.progress,success,Date.now())
+         Object.assign(card,{progress:result,due:result.due})
+         slide.leave()
+         award(success?10:0)
+         controls.replaceChildren(el('h3',meaning),el('small',success?
+           '+10 XP · Review in '+result.days+(result.days===1?' day':' days'):'Try again in a minute'))
+         controls.append(btn('Remove from story review',()=>{
+           if(state.storyWords[key]===card)delete state.storyWords[key]
+           save()
+           controls.replaceChildren(el('p','Removed from story review'))
+         },'link'))
+       }
+       row.append(btn('Again',()=>answer(false)),btn(helped?'Got it with help':'I knew it',()=>answer(true),'tile primary'))
+       controls.replaceChildren(el('h3',meaning),row)
+     },'tile primary')
+     controls.append(el('h3','What does this word mean?'),hint,reveal)
+     slide.activate=()=>{
+       if(state.storyWords[key]!==card){
+         controls.replaceChildren(el('p','Removed from story review'))
+         return
+       }
+       if(card.due>Date.now())return
+       card.due=Date.now()+60000
+       save()
+     }
+     return slide
+   }
    if(type==='story'){
      slide.classList.add('story')
      const s=card
@@ -447,7 +517,7 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
      const text=el('div',s.text,'passage')
      text.dir='rtl'
      text.lang='he'
-     tokens(text,{title:s.text})
+     tokens(text,{title:s.text,story:s.level})
      for(const word of text.querySelectorAll('.token')){
        const after=word.nextSibling
        if(after?.nodeType===3&&/^[.,!?״]/.test(after.data)){
@@ -473,7 +543,7 @@ export function game({trees,dueCards,schedule,sets,locked,activeLevel,state,save
          }
          const reveal=btn('Show translation',()=>{
            content.replaceChildren(el('h3',s.text),el('p',s.translation),el('p',s.clue))
-           tokens(content,{title:s.text});ask(content,s.text);sheet.hidden=false;sheet.scrollTop=0
+           tokens(content,{title:s.text,story:s.level});ask(content,s.text);sheet.hidden=false;sheet.scrollTop=0
          },'link')
          controls.append(el('small',(correct?'✓ +15 XP · ':'')+s.clue),reveal)
        },'option')
