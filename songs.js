@@ -1,3 +1,4 @@
+import {companion} from './companion.js'
 const stamp=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 export function songs(body,el,btn,back){
  body.className='mode-body songs'
@@ -11,7 +12,9 @@ export function songs(body,el,btn,back){
  player.controls=true;player.hidden=true
  const box=el('div')
  const shelf=el('div'),notice=el('p'),title=el('h3')
- body.append(el('p','Choose a recording from Files. Save a copy here for offline practice.'),input,notice,shelf,title,player,box,discover)
+ const lessons=companion(el,btn,()=>player.pause())
+ player.onplay=lessons.stop
+ body.append(lessons.panel,el('h3','Your recordings'),el('p','Choose a recording from Files. Save a copy here for offline practice.'),input,notice,shelf,title,player,box,discover)
  const storage=()=>caches.open('yalla-recordings')
  async function refresh(){
    try{
@@ -39,7 +42,7 @@ export function songs(body,el,btn,back){
  refresh()
  let url,stop=()=>{}
  function dispose(){
-   stop();player.pause()
+   lessons.stop();stop();player.pause()
    if(url)URL.revokeObjectURL(url)
    url=null
  }

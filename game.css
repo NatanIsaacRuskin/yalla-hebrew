@@ -230,3 +230,9 @@ nav button.active::before{content:"";position:absolute;top:0;left:32%;right:32%;
 .songs button[aria-pressed=true]{border-color:var(--mint);box-shadow:inset 3px 0 var(--mint)}
 .songs button:disabled{opacity:.55}
 .songs textarea{width:100%;min-height:5em;font:inherit;color:inherit;background:transparent;border:1px solid currentColor;border-radius:12px;padding:10px}.songs :is(h3,.tile){overflow-wrap:anywhere;min-width:0}
+.companion{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);padding-bottom:18px;border-bottom:1px solid #8797a54d}
+.companion h3,.companion .row,.companion .list{margin:0}
+.companion input{width:100%;min-width:0;color:inherit;background:transparent;border:1px solid #8797a5;border-radius:12px;padding:12px;font-size:16px}
+.companion a.action{display:grid;place-items:center;text-decoration:none}
+.companion small{font-size:14px;line-height:1.45}
+.companion :empty:is(div,small){display:none}
