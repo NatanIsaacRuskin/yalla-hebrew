@@ -236,7 +236,7 @@ nav button.active::before{content:"";position:absolute;top:0;left:32%;right:32%;
 .companion a.action{display:grid;place-items:center;text-decoration:none}
 .companion small{font-size:14px;line-height:1.45}
 .companion :empty:is(div,small){display:none}
-main.typing{top:var(--pan);bottom:auto;height:var(--visible);--top:0px;--bottom:0px}
+main.typing{top:var(--pan);bottom:auto;height:var(--visible);--top:env(safe-area-inset-top,0px);--bottom:0px}
 main.typing :is(nav,header){display:none}
 main.typing #page{padding-block:10px}
 main.typing :is(textarea,input){scroll-margin-block:24px;font-size:max(16px,1em)}
@@ -251,3 +251,14 @@ main.typing :is(textarea,input){scroll-margin-block:24px;font-size:max(16px,1em)
 #page .karaoke .transport .tile:nth-child(2),#page .karaoke .tile[aria-pressed=true]{background:#83f4ce;color:#12373a}
 .karaoke summary{text-align:center;cursor:pointer;font-size:14px;padding:5px}
 .cue-time{display:block;width:100%;min-height:44px;border-top:1px solid #ffffff29;overflow-wrap:anywhere}
+main.typing .songs .companion:has(input[type=url]) h2{display:none}
+main.typing #page .modes{display:none}
+main.typing .songs{scroll-padding-block:12px}
+.songs .companion{border:0;padding:5px;gap:12px}
+.songs .companion>.link{justify-self:start;min-height:40px}
+.songs .companion input{font-size:16px}
+.songs details summary{cursor:pointer;padding:10px 0}
+.songs details input{margin:6px 0}
+.songs .companion .row{display:flex;gap:10px}
+.songs .companion .row input{flex:1}
+.songs .companion .action{margin:0}

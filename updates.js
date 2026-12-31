@@ -1,4 +1,4 @@
-const build=38
+const build=39
 const sw=navigator.serviceWorker
 const banner=document.querySelector('#update-ready')
 let ready=false
@@ -60,19 +60,3 @@ export function releaseInfo(el,btn){
  box.append(version,btn('Check for updates',check,'link'))
  return box
 }
-
-// In Home Screen mode use the visible viewport, never the physical screen.
-function fitScreen(){
- const root=document.querySelector('main')
- if(!(navigator.standalone||matchMedia('(display-mode: standalone)').matches))return
- const visible=window.visualViewport
- if(visible?.scale!==1)return
- const typing=document.activeElement?.matches('input,textarea')
- document.documentElement.style.height=document.body.style.height='100lvh'
- root.style.height=typing?Math.round(visible.height)+"px":"max(100%, 100lvh)"
-}
-fitScreen()
-window.visualViewport?.addEventListener('resize',fitScreen)
-window.addEventListener('pageshow',fitScreen)
-window.addEventListener('resize',()=>requestAnimationFrame(fitScreen))
-document.addEventListener('focusout',()=>requestAnimationFrame(fitScreen))
