@@ -1,4 +1,5 @@
 // Separate practice records keep dictionary imports out of core Temple checkpoints.
+import {attempt} from './journey.js'
 import {review} from './review.js'
 const parts={noun:'Noun',adj:'Adjective',adv:'Adverb',intj:'Interjection',prep:'Preposition'}
 const genders={m:'masculine',f:'feminine',mf:'masculine or feminine'}
@@ -66,6 +67,7 @@ export function extraCard({slide,hero,prompt,controls,el,btn,lookup,state,award,
    function answer(right){
      const success=right&&!assisted
      const result=review(previous,success,Date.now())
+     if(!assisted)attempt(state,'flip',right,v.level)
      state.extraReviews[v.key]=result
      slide.leave()
      award(success?5:0)

@@ -1,3 +1,4 @@
+import {attempt,fit} from './journey.js'
 import {passages} from './context.js'
 import {choose,shuffled,review} from './review.js'
 const cues={
@@ -69,21 +70,44 @@ const tracks=[...clips,...extended]
 const history=[]
 let playing
 export function stopAudio(){playing?.pause();playing=null}
-export function listening({level,state,award,slide,hero,prompt,controls,el,btn,tokens}){
+export function listening({speak=false,focus=[],level,state,award,slide,hero,prompt,controls,el,btn,tokens}){
  state.listening??={}
  const available=tracks.filter(c=>(c.cue||cues[c.id])[0]<=level)
  const fresh=available.filter(c=>!history.slice(1-available.length).includes(c.id))
- const clip=choose(fresh.length?fresh:available,history,{}, {},state.listening)
+ const pool=fresh.length?fresh:available
+ const memory=speak?(state.speaking??={}):state.listening
+ const related=pool.filter(c=>focus.some(w=>c.he.split(/[^א-ת]+/).includes(w.key)))
+ const candidates=related.length&&Math.random()<.65?related:pool
+ const weighted=candidates.flatMap(c=>Array(Math.ceil(4*fit(state,speak?'speak':'listen',(c.cue||cues[c.id])[0]))).fill(c))
+ const clip=choose(weighted,history,{}, {},memory)
  history.push(clip.id)
  if(history.length>tracks.length)history.shift()
  const [,english,question,...choices]=clip.cue||cues[clip.id]
  const reps=state.listening[clip.id]?.reps||0
- const label=el('div',reps>=2?'Listening · Retell':reps?'Listening · Recall':'Listening · Hebrew','label')
+ const label=el('div',speak?'Speak back · Self check':reps>=2?'Listening · Retell':reps?'Listening · Recall':'Listening · Hebrew','label')
  hero.append(label,prompt)
+ if(speak)prompt.append(el('p',english),el('small','Say it in Hebrew first. Listen to compare.'))
  prompt.append(soundControls({slide,src:clip.audio||'audio/'+clip.id+'.mp3',el,btn,ended:()=>{
    if(controls.children.length)return
+   if(speak){
+     const text=el('div',clip.he,'passage')
+     text.lang='he';text.dir='rtl'
+     tokens(text,{title:clip.he,story:(clip.cue||cues[clip.id])[0]})
+     const row=el('div','','row')
+     const answer=right=>{
+       attempt(state,'speak',right,(clip.cue||cues[clip.id])[0])
+       memory[clip.id]=review(memory[clip.id],right,Date.now())
+       slide.leave();award(right?10:0)
+       row.replaceWith(el('b',right?'✓ +10 XP':'Repeat with the speaker, then swipe'))
+     }
+     row.append(btn('Practice again',()=>answer(false)),btn('I said it',()=>answer(true),'action'))
+     const credit=clip.audio?el('small','Yalla · synthetic voice'):Object.assign(el('a','fekundulo · Tatoeba · CC BY-NC 4.0','link'),{href:'audio/credits.html',target:'_blank',rel:'noopener'})
+     controls.append(text,el('small','Did you express the same idea? Other wording can work.'),row,credit)
+     return
+   }
    function reveal(right,assisted=false){
      const success=right&&!assisted
+     if(!assisted)attempt(state,'listen',success,(clip.cue||cues[clip.id])[0])
      state.listening[clip.id]=review(state.listening[clip.id],success,Date.now())
      slide.leave();award(success?10:0)
      const text=el('div',clip.he,'passage')

@@ -1,3 +1,4 @@
+import {cases} from './hunt.js'
 import {neighborhood} from './neighborhood.js'
 // Only the story and inflected target are visible until the learner commits.
 export const passages=[
@@ -14,7 +15,7 @@ export const passages=[
  [2,'me-sha-lem.pay','אחרי הארוחה ביקשתי חשבון. שילמתי בכרטיס וקיבלתי קבלה.','שילמתי','I paid','The card and receipt tell you what happened after the bill arrived.','After the meal I asked for the bill. I paid by card and got a receipt.'],
  [3,'ko-ne.buy','אין לחם בבית. מחר אלך למכולת ואקנה שתי כיכרות.','ואקנה','and I’ll buy','The shop is where I’ll get the bread.','There’s no bread at home. Tomorrow I’ll go to the grocery store and buy two loaves.'],
  [3,'ma-gi-a.arrive','הרכבת יוצאת מחיפה בשמונה. היא תגיע לתל אביב בתשע. אני אחכה לך בתחנה.','תגיע','will arrive','One time is for departure and the other is for reaching the destination.','The train leaves Haifa at eight. It will arrive in Tel Aviv at nine. I’ll wait for you at the station.']
-].map(([level,id,text,target,meaning,clue,translation],i)=>({audio:[4,7,11,12].includes(i)?null:"audio/he/"+i+".mp3",level,id,text,target,meaning,clue,translation})).concat(neighborhood)
+].map(([level,id,text,target,meaning,clue,translation],i)=>({audio:[4,7,11,12].includes(i)?null:"audio/he/"+i+".mp3",level,id,text,target,meaning,clue,translation})).concat(neighborhood,cases)
 
 export function contextCard({item,c,hero,prompt,controls,el,btn,lookup,grade}){
  const text=el('div','','passage')

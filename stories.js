@@ -108,12 +108,16 @@ export function storyScore(s,known,history,now){
 }
 export function storyDeck(){
  let recentTexts=[]
- return (level,recent=[],known=()=>false,history={})=>{
+ return (level,recent=[],known=()=>false,history={},focus=[],ease=1)=>{
    const pool=stories.filter(s=>s.level<=level)
    const fresh=pool.filter(s=>!recentTexts.includes(s.text)&&(!s.id||!recent.includes(s.id)))
    const now=Date.now()
+   const keys=new Set(focus.map(c=>c.key))
+   function overlap(story){
+     return new Set(story.text.match(/[א-ת]+/g)?.filter(w=>keys.has(w))).size
+   }
    const [{story}]=shuffled(fresh.length?fresh:pool).map(story=>({
-     story,score:storyScore(story,known,history,now)+(level-story.level)*.5
+     story,score:storyScore(story,known,history,now)+(level-story.level)*ease-3*overlap(story)
    })).sort((a,b)=>a.score-b.score)
    recentTexts.push(story.text)
    recentTexts=recentTexts.slice(-Math.min(20,Math.ceil(pool.length*.6)))

@@ -1,3 +1,4 @@
+import {attempt,journey,questsPanel} from './journey.js'
 import {installExtra,extraMenu,extraCard,extraSource} from './extra.js'
 import {enableWords,resolveWord,choiceLookup} from './lookup.js'
 import {songs} from './songs.js'
@@ -338,7 +339,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    renderReading()
    page.append(el('h3','Transliteration'),readings,el('p','Tap ? for pronunciation. Tap a Hebrew word for its meaning, then tap again for forms and Ask AI. Hold a Hebrew answer choice to look it up.'),el('h3','Question types'))
    const choices=[...new Set(mix)]
-   const active=new Set(state.types||choices.filter(t=>!['listen','dictation'].includes(t)))
+   const active=new Set(state.types||choices.filter(t=>!['listen','dictation','speak'].includes(t)))
    function redraw(){
      list.replaceChildren()
      choices.forEach(t=>{
@@ -367,6 +368,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    return lessonsAt(course,preview?path[step.level].xp:step.xp).find(l=>l.id===id)
  }
  function recordRecall(c,ok){
+   attempt(state,'produce',ok,c.level,c.id)
    state.lastRecall=c.id
    state.recalls[c.id]=ok?Math.min(3,(state.recalls[c.id]||0)+1):0
    if(mastered(c)&&!locked(c)){
@@ -384,7 +386,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    stream.append(slide)
    adaptiveCard({slide,g,state,locked,el,btn,detail:openWord,hooks,recordRecall,save,done:finished=>finished?start('sets',g.level):adaptive(g),match:()=>{group=g;match()}})
  }
- function focusCard(){
+ function focusCard(introduce){
    const slide=el('article','','learning focus')
    stream.append(slide)
    // Resolve the step when it reaches the screen, after previous answers.
@@ -394,6 +396,24 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      const g=available.find(g=>g.id===state.setId)||available[0]||pick(sets.filter(g=>g.level===activeLevel()))
      const words=g.words
      state.setId=g.id
+     state.intros??={}
+     if(introduce&&!state.intros[g.id]&&words.some(c=>!locked(c)&&!state.production[c.id])){
+       state.intros[g.id]=true
+       save()
+       const hero=el('div','','hero')
+       hero.append(el('div','Meet your set','label'),el('h2',g.title))
+       const list=el('div','','set-preview')
+       for(const c of words){
+         const row=btn('',()=>openWord(c),'preview-row')
+         const he=el('b',c.he)
+         he.lang='he';he.dir='rtl'
+         row.append(el('span',c.en),he)
+         list.append(row)
+       }
+       hero.append(list,el('small','Tap for forms or a memory hook. These words return in the feed.'))
+       slide.append(hero,btn('Start practice ↑',()=>slide.nextElementSibling?.scrollIntoView(),'next'))
+       return
+     }
      adaptiveCard({slide,g,state,locked,el,btn,detail:openWord,hooks,recordRecall,save,match:()=>{
        slide.className='compact training'
        show({type:'match',card:words[0],group:shuffled(words),existing:slide,onMatched:button=>{
@@ -416,9 +436,9 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    stream.append(slide)
    let counted=false
    slide.leave=()=>{if(!counted){counted=true;counters();state.count++;save();counters()}}
-   if(type==='listen'){
+   if(type==='listen'||type==='speak'){
      slide.classList.add('story','listen')
-     listening({level:activeLevel(),state,award,slide,hero,prompt,controls,el,btn,tokens})
+     listening({speak:type==='speak',focus:card,level:activeLevel(),state,award,slide,hero,prompt,controls,el,btn,tokens})
      return slide
    }
    if(['dictation','transfer'].includes(type)){
@@ -442,9 +462,9 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    }
    if(type==='hunt'){
      slide.classList.add('story','context','hunt')
-     hunt({c:card,hero,prompt,controls,el,btn,lookup,grade:right=>{
+     hunt({c:card,hero,prompt,controls,el,btn,lookup,grade:(right,helped)=>{
        slide.leave()
-       schedule(card,right,type)
+       schedule(card,right,type,helped)
        award(right?10:0)
      }})
      return slide
@@ -499,6 +519,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
          if(state.storyWords[key]!==card){controls.replaceChildren(el('p','Removed from story review'));return}
          const success=right&&!helped
          const result=review(card.progress,success,Date.now())
+         attempt(state,'flip',success,card.level)
          Object.assign(card,{progress:result,due:result.due})
          slide.leave()
          award(success?10:0)
@@ -550,6 +571,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
            if(a.textContent===s.choices[0])a.classList.add('yes')
          }
          if(!correct)b.classList.add('no')
+         attempt(state,'story',correct,s.level)
          state.storyMemory??={}
          state.storyMemory[s.text]=review(state.storyMemory[s.text],correct,Date.now())
          slide.leave()
@@ -643,6 +665,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
              b.disabled=true
              if(b.textContent===target)b.classList.add('yes')
            }
+           attempt(state,'grammar',text===target,l.level);save()
            if(text===target){award(10);practice.append(el('p','Correct · +10 XP'))}
            else choice.classList.add('no')
            practice.append(btn('Continue practice',()=>question(i+1),'link'))
@@ -672,15 +695,19 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
  }
  function open(mode,target){
    if(mode==='practice')return true
-   if(mode==='extras')extraMenu({words:extras,state,activeLevel,screen,page,el,btn,lookup,start})
+   if(mode==='journey')journey({state,cards,openWord,page,el,btn,start,screen})
+   else if(mode==='extras')extraMenu({words:extras,state,activeLevel,screen,page,el,btn,lookup,start})
    else if(mode==='sets')groups(target)
    else if(mode==='grammar')grammar(target)
    else if(mode==='temple'){
      screen('The Temple','Your Hebrew journey')
      temple(page,state,cards,locked,sets,course,start)
+     const progress=el('div')
+     progress.append(btn('Memory & skill ratings  ›',()=>start('journey'),'action'),questsPanel(state,el))
+     page.querySelector('.temple').after(progress)
    }else if(mode==='more'){
      screen('Profile','Your Hebrew')
-     page.append(releaseInfo(el,btn))
+     page.append(releaseInfo(el,btn),btn('My Hebrew · Memory & ratings',()=>start('journey'),'list'))
      window.yallaProfile?.(page,el,btn)
      page.append(btn('Feed settings',settings,'list'),btn('Saved',()=>start('saved'),'list'))
      const search=el('input')
@@ -723,13 +750,13 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
        switcher.replaceChildren(...tabs.map(t=>btn(t,()=>change(t),t===tab?'on':'link')))
        body.replaceChildren()
        body.className='mode-body'
-       if(tab==='Convo')conversation({body,level,tokens,btn,el,state,award})
+       if(tab==='Convo')conversation({body,level,tokens,btn,el,state,award,known:cards.filter(c=>c.level<=level&&(locked(c)||state.production[c.id]?.reps)).sort((a,b)=>(state.production[b.id]?.last||0)-(state.production[a.id]?.last||0)).slice(0,20).map(c=>c.he)})
        else if(tab==='Write')writing({page:body,state,save,award,detail,cards,tokens,btn,el,level})
        else{
          const read=tab==='Read'
-         const modes=read?['hunt','context','story','transfer','produce']:['listen','dictation']
+         const modes=read?['hunt','context','story','transfer','produce']:['listen','dictation','speak']
          body.append(el('h2',read?'Read for clues':'Train your ear'),el('p',read?'Use the story to work out unfamiliar words.':'Play at full speed or slow it down.'))
-         const hints={hunt:'Pick a meaning, then prove it',context:'Infer a word without choices',story:'Read a scene and answer a question',transfer:'Fill a gap in a new sentence',produce:'Recall a word from memory',listen:'Answer a question by ear',dictation:'Type the word you hear'}
+         const hints={speak:'Say it aloud, listen and compare',hunt:'Pick a meaning, then prove it',context:'Infer a word without choices',story:'Read a scene and answer a question',transfer:'Fill a gap in a new sentence',produce:'Recall a word from memory',listen:'Answer a question by ear',dictation:'Type the word you hear'}
          body.classList.add('practice-menu')
          const weak=weaknesses()
          if(read&&weak.length){
@@ -742,7 +769,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
          for(const t of modes){
            const row=btn('',()=>start('feed',t),'list')
            const copy=el('div')
-           copy.append(el('b',labels[t]),el('small',hints[t]))
+           copy.append(el('b',t==='speak'?'Speak back':labels[t]),el('small',hints[t]))
            row.append(copy,el('span','›'))
            body.append(row)
          }

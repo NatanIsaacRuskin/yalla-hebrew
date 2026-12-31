@@ -1,3 +1,4 @@
+import {attempt,fit} from './journey.js'
 import './keyboard.js'
 import {storyDeck} from './stories.js'
 import {gaps} from './listen.js'
@@ -80,11 +81,14 @@ save()
 const history=[],types=[]
 let mode,current,combo,queue=[],lastIndex=0
 const today=()=>new Date().toLocaleDateString('en-CA')
+let lastXP=state.xp
 function counters(){
  if(state.day!==today()){state.day=today();state.count=0}
  updateCourse()
  stats.innerHTML=
  '<span>'+state.count+' today</span><b>ϟ '+state.xp+' XP</b>'
+ if(state.xp>lastXP)stats.querySelector('b').classList.add('earned')
+ lastXP=state.xp
 }
 const button=(text,cls,fn)=>{
  const b=document.createElement('button')
@@ -94,20 +98,25 @@ const button=(text,cls,fn)=>{
  return b
 }
 let turn=0,sessionType
-function schedule(word,right,source){
+function schedule(word,right,source,assisted=false){
+ if(!assisted)attempt(state,source,right,word.level||stage,word.id)
  const stats=track(source)
  stats[word.id]=review(stats[word.id],right,Date.now())
  if(mode!=='feed')return
  queue=queue.filter(p=>!p.retry||p.card.id!==word.id||track(p.type)!==stats)
  const enabled=type=>sessionType?sessionType===type:state.types?state.types.includes(type):type!=='dictation'&&type!=='listen'
- const follow=source==='context'?['transfer','dictation','produce']:['produce','dictation','transfer']
+ const follow=['hunt','context'].includes(source)?['transfer','dictation','produce']:['produce','dictation','transfer']
  if(right){
    if(['context','hunt','transfer','dictation'].includes(source)){
      const options=follow.filter(t=>t!==source&&enabled(t)&&pools[t].includes(word)
-       &&!(track(t)[word.id]?.due>Date.now())&&!queue.some(p=>p.type===t&&p.card===word))
+       &&!(track(t)[word.id]?.due>Date.now()))
      // Prefer an untried skill, then the one waiting longest.
      options.sort((a,b)=>(track(a)[word.id]?.due||0)-(track(b)[word.id]?.due||0))
-     if(options.length)queue.splice(5+Math.floor(Math.random()*4),0,{type:options[0],card:word,retry:true})
+     if(options.length){
+       const type=options[0]
+       queue=queue.filter(p=>p.type!==type||p.card!==word)
+       queue.splice(5+Math.floor(Math.random()*4),0,{type,card:word,retry:true,linked:source})
+     }
    }
    return
  }
@@ -128,17 +137,19 @@ function plan(){
      return due
    }
  }
- const scheduled=['hunt','focus',null,'context','grammar','roots','focus','hunt',null,'focus'][slot]
+ const scheduled=['hunt','focus',null,'story','grammar',turn%20>10?'roots':'listen','focus','context',null,'focus'][slot]
  const free=enabled.filter(t=>t!=='focus'&&t!=='grammar'&&t!==previous)
- const type=enabled.includes(scheduled)&&previous!==scheduled?scheduled:pick(free)||pick(enabled.filter(t=>t!==previous))||enabled[0]
+ const weighted=free.flatMap(t=>Array(Math.ceil(4*fit(state,t,stage))).fill(t))
+ const type=enabled.includes(scheduled)&&previous!==scheduled?scheduled:pick(weighted)||pick(enabled.filter(t=>t!==previous))||enabled[0]
  types.push(type)
  if(types.length>3)types.shift()
  if(type==='story'){
-   const card=nextStory(stage,history.slice(-12),ui.familiar,state.storyMemory)
+   const target=sessionType?null:currentSet()
+   const card=nextStory(stage,history.slice(-12),ui.familiar,state.storyMemory,target?.words,fit(state,'story',stage))
    if(card.id){history.push(card.id);if(history.length>30)history.shift()}
    return {type,card}
  }
- if(['listen','focus','grammar','write'].includes(type))return {type}
+ if(['listen','speak','focus','grammar','write'].includes(type))return {type}
  let card
  if(type==='roots'){
    const last=history.map(id=>pools.roots.find(n=>n.id===id)).filter(Boolean).at(-1)
@@ -148,7 +159,7 @@ function plan(){
      choose(familiar.length&&Math.random()<.5?familiar:pool,history,stars,progress,state.roots)
  }else{
    const recent=history.slice(-12)
-   const pool=pools[type].filter(c=>!recent.includes(c.id)&&
+   const pool=pools[type].filter(c=>!(slot<2&&state.production[c.id]?.due<=Date.now())&&!recent.includes(c.id)&&
      (!c.human||!recent.some(id=>id.startsWith(c.id.slice(0,-1)))))
    card=choose(pool.length?pool:pools[type],history,stars,progress,track(type))
  }
@@ -180,9 +191,9 @@ function face(c){
  return '<h1 dir="rtl" lang="he" '+(c.he.length>14?'style="font-size:clamp(30px,10vw,50px)"':'')+'>'+c.he+'</h1><div class="tr">'+c.tr+'</div>'
 }
 function show({card:c,type,group,onMatched,existing}){
- if(type==='focus')return ui.focusCard()
+ if(type==='focus')return ui.focusCard(!sessionType&&state.types?.length!==1)
  if(type==='storyReview')return ui.learningCard(type,c)
- if(['roots','hunt','transfer','dictation','listen','story','grammar','write','context'].includes(type))return ui.learningCard(type,c)
+ if(['roots','hunt','transfer','dictation','listen','speak','story','grammar','write','context'].includes(type))return ui.learningCard(type,c)
  const slide=existing||document.createElement('article')
  slide.dataset.game=type
  if(['build','match','sentence','word'].includes(type))slide.className='compact'
@@ -388,6 +399,27 @@ slide.nextElementSibling?.scrollIntoView({behavior:matchMedia('(prefers-reduced-
  return slide
 }
 let storyGap=0
+// Connect material at render time so a change of active set affects buffered cards.
+function currentSet(){
+ return sets.find(g=>g.level===stage&&g.id===state.setId&&g.words.some(c=>!locked(c)))||
+   sets.find(g=>g.level===stage&&g.words.some(c=>!locked(c)))
+}
+function connect(task){
+ if(sessionType||task.retry||task.due||!task.card&&task.type!=='listen')return task
+ const group=currentSet()
+ if(!group)return task
+ if(task.type==='listen')return {...task,card:group.words}
+ if(task.type==='story')return task
+ if(task.type==='roots'){
+   const related=pools.roots.filter(n=>group.words.includes(n.family.base))
+   return related.length?{...task,card:pick(related)}:task
+ }
+ const usable=group.words.filter(c=>pools[task.type]?.includes(c)&&!locked(c))
+ if(!usable.length||Math.random()>.68)return task
+ const recent=state.recentPractice||[]
+ const fresh=usable.filter(c=>!recent.includes(c.id))
+ return {...task,card:choose(fresh.length?fresh:usable,history,stars,progress,track(task.type))}
+}
 function fill(){
  while(queue.length<20)queue.push(plan())
  while(stream.children.length<lastIndex+4&&queue.length){
@@ -400,7 +432,11 @@ function fill(){
      show({type:'storyReview',card:next}).storyWord=next
      storyGap=0
    }else{
-     show(queue.shift())
+     const task=connect(queue.shift())
+     const slide=show(task)
+     if(task.type==='transfer'&&['hunt','context'].includes(task.linked)){
+       slide.querySelector('.label').textContent='Same word · New scene'
+     }
      storyGap++
    }
  }
@@ -476,7 +512,10 @@ function start(which,target){
    else message('All caught up','Your saved words stay here.','Back to feed',()=>start('feed'))
    current=stream.firstChild
  }else{
-   const card=(state.count||history.length)?choose(short,history,stars,progress,state.reviews):cards.find(c=>c.id==='ro-tse.want')
+   // Keep the next due production prompt out of the opening recognition card.
+   const reserve=dueCards().find(p=>p.type==='produce')?.card
+   const opening=reserve?short.filter(c=>c!==reserve):short
+   const card=(state.count||history.length)?choose(opening.length?opening:short,history,stars,progress,state.reviews):cards.find(c=>c.id==='ro-tse.want')
    history.push(card.id)
    types.push('meaning')
    current=show(sessionType||state.types?.length?plan():{type:'meaning',card})
