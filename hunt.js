@@ -18,7 +18,7 @@ export const scenes=[
  ['ma-gi-a.arrive','דנה עכשיו ברכבת. היא תגיע לחיפה בשמונה ואני אחכה לה שם בתחנה.','תגיע','will arrive','will return home','will leave','אחכה לה שם בתחנה','בשמונה','Someone will be waiting at her destination.',3]
 ].map(([id,text,target,meaning,a,b,proof,other,why,level=1])=>({id,text,target,meaning,a,b,proof,other,why,level})).concat(neighborhood)
 
-export function hunt({c,hero,prompt,controls,el,btn,detail,grade}){
+export function hunt({c,hero,prompt,controls,el,btn,lookup,grade}){
  const s=scenes.find(x=>x.id===c.id)
  const label=el('div','Clue hunt · 1 / 2','label')
  const line=el('div','','passage')
@@ -37,7 +37,7 @@ export function hunt({c,hero,prompt,controls,el,btn,detail,grade}){
      const ok=guess===s.meaning&&proof===s.proof
      grade(ok)
      label.textContent=ok?'Solved · +10 XP':'Review the clues'
-     controls.replaceChildren(btn(s.target+' · '+s.meaning,()=>detail(c),'answer-key'),
+     controls.replaceChildren(btn(s.target+' · '+s.meaning,()=>lookup(s.target,c,{e:s.meaning},c),'answer-key'),
        el('b',s.proof,'he'),el('div',s.why),el('small',c.he+' · '+c.root))
      if(!ok)controls.append(el('small','Your picks · '+guess+' · '+proof))
    })

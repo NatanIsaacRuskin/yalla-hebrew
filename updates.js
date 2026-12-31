@@ -1,4 +1,4 @@
-const build=41
+const build=42
 const sw=navigator.serviceWorker
 const banner=document.querySelector('#update-ready')
 let ready=false

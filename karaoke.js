@@ -52,10 +52,10 @@ export function karaoke(el,btn,player,cues,jump){
    for(let i=active-1;i<=active+1;i++){
      const c=cues[i]
      if(!c||(i===active&&player.currentTime>=c.end))continue
-     const line=btn('',()=>go(i),'lyric')
+     const line=el('div','','lyric')
      const he=el('span',c.he)
      he.lang='he';he.dir='rtl'
-     line.append(he)
+     line.append(he,btn('↺',()=>go(i),'jump-line'))
      if(mode===2&&c.en)line.append(el('small',c.en))
      if(i===active)line.setAttribute('aria-current','true')
      stage.append(line)
@@ -106,9 +106,9 @@ export function followLyrics(el,btn,text,start){
    stage.replaceChildren()
    for(let n=i-1;n<=i+1;n++){
      if(!cues[n])continue
-     const line=btn('',()=>seek(n),'lyric')
+     const line=el('div','','lyric')
      const he=el('span',cues[n].he)
-     he.lang='he';he.dir='rtl';line.append(he)
+     he.lang='he';he.dir='rtl';line.append(he,btn('↺',()=>seek(n),'jump-line'))
      if(english&&cues[n].en)line.append(el('small',cues[n].en))
      if(n===i)line.setAttribute('aria-current','true')
      stage.append(line)
@@ -139,7 +139,7 @@ export function followLyrics(el,btn,text,start){
  if(cues.some(c=>c.en))box.append(btn('English subtitles',e=>{
    english=!english;e.currentTarget.setAttribute('aria-pressed',english);draw()
  }))
- box.append(el('small',timed?'Tap the line you hear to resync. Controls move lyrics only.':'Tap the line you hear or use Next to follow along.'))
+ box.append(el('small',timed?'Use ↺ to resync lyrics. Tap words for meanings.':'Tap words for meanings. Use ↺ to jump to a line.'))
  draw()
  return box
 }

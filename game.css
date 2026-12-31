@@ -266,3 +266,10 @@ main.typing .songs .companion:has(input[type=url]) :is(small:not(:empty):not([ro
 main.typing .songs .companion:has(input[type=url]){gap:6px}
 main.typing .songs .companion:has(input[type=url]) textarea{height:76px;min-height:76px}
 main.typing .songs .companion:has(input[type=url]) > .tile{display:none}
+#sheet.quick{top:auto;bottom:var(--bottom);padding:14px 18px 18px;max-height:42%;box-shadow:0 -5px 25px #0002}
+.lookup-summary{display:grid;width:calc(100% - 48px);gap:4px;text-align:start;font-size:18px}
+.lookup-summary b{font-size:27px;text-align:left}
+.lookup-summary strong{font:600 15px system-ui;letter-spacing:0;color:var(--mint);margin-top:6px}
+.lyric{position:relative;padding-inline:32px}
+.lyric .jump-line{position:absolute;left:0;top:50%;transform:translateY(-50%);width:34px;height:42px;font-size:21px}
+.token{padding:0;background:none}

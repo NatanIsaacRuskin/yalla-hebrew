@@ -16,7 +16,7 @@ export const passages=[
  [3,'ma-gi-a.arrive','הרכבת יוצאת מחיפה בשמונה. היא תגיע לתל אביב בתשע. אני אחכה לך בתחנה.','תגיע','will arrive','One time is for departure and the other is for reaching the destination.','The train leaves Haifa at eight. It will arrive in Tel Aviv at nine. I’ll wait for you at the station.']
 ].map(([level,id,text,target,meaning,clue,translation],i)=>({audio:[4,7,11,12].includes(i)?null:"audio/he/"+i+".mp3",level,id,text,target,meaning,clue,translation})).concat(neighborhood)
 
-export function contextCard({item,c,hero,prompt,controls,el,btn,detail,grade}){
+export function contextCard({item,c,hero,prompt,controls,el,btn,lookup,grade}){
  const text=el('div','','passage')
  text.dir='rtl';text.lang='he'
  const [before,after]=item.text.split(item.target)
@@ -31,10 +31,10 @@ export function contextCard({item,c,hero,prompt,controls,el,btn,detail,grade}){
  const reveal=btn('Reveal meaning',()=>{
    controls.replaceChildren()
    if(input.value.trim())controls.append(el('small','Your guess · '+input.value.trim()))
-   controls.append(btn(item.target+' · '+item.meaning,()=>detail(c),'answer-key'),el('small',item.clue))
+   controls.append(btn(item.target+' · '+item.meaning,()=>lookup(item.target,c,{e:item.meaning},c),'answer-key'),el('small',item.clue))
    const rate=right=>{
      grade(right)
-     controls.replaceChildren(btn(c.he+' · '+c.en,()=>detail(c),'answer-key'),el('small',c.root),el('div',item.translation),el('b',right?'✓ +10 XP':'Back for another try',right?'good':'miss'))
+     controls.replaceChildren(btn(c.he+' · '+c.en,()=>lookup(c.he,c,{e:c.en,t:c.tr},c),'answer-key'),el('small',c.root),el('div',item.translation),el('b',right?'✓ +10 XP':'Back for another try',right?'good':'miss'))
    }
    const row=el('div','','row')
    row.append(btn('Missed it',()=>rate(false)),btn('Got it',()=>rate(true),'action'))
