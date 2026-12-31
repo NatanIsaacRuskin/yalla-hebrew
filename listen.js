@@ -97,8 +97,8 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
      const answer=right=>{
        attempt(state,'speak',right,(clip.cue||cues[clip.id])[0])
        memory[clip.id]=review(memory[clip.id],right,Date.now())
-       slide.leave();award(right?10:0)
-       row.replaceWith(el('b',right?'✓ +10 XP':'Repeat with the speaker, then swipe'))
+       slide.leave();award()
+       row.replaceWith(el('b',right?'✓ Correct':'Repeat with the speaker, then swipe'))
      }
      row.append(btn('Practice again',()=>answer(false)),btn('I said it',()=>answer(true),'action'))
      const credit=clip.audio?el('small','Yalla · synthetic voice'):Object.assign(el('a','fekundulo · Tatoeba · CC BY-NC 4.0','link'),{href:'audio/credits.html',target:'_blank',rel:'noopener'})
@@ -109,7 +109,7 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
      const success=right&&!assisted
      if(!assisted)attempt(state,'listen',success,(clip.cue||cues[clip.id])[0])
      state.listening[clip.id]=review(state.listening[clip.id],success,Date.now())
-     slide.leave();award(success?10:0)
+     slide.leave();award()
      const text=el('div',clip.he,'passage')
      text.lang='he';text.dir='rtl'
      tokens(text,{title:clip.he,story:(clip.cue||cues[clip.id])[0]})
@@ -122,7 +122,7 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
        meaning.hidden=!meaning.hidden
        toggle.textContent=meaning.hidden?'Show English':'Hide English'
      },'link')
-     const result=success?'✓ +10 XP':right?'With help · Try again soon':'Answer · '+choices[0]
+     const result=success?'✓ Correct':right?'With help · Try again soon':'Answer · '+choices[0]
      controls.replaceChildren(el('b',result,success?'good':'miss'),text,toggle,meaning,
        clip.audio?el('small','Yalla · synthetic voice'):source)
      label.textContent='Replay and say it back'

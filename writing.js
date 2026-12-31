@@ -1,5 +1,5 @@
 import {attempt} from './journey.js'
-import {tenses,levelAt,goals} from './course.js'
+import {tenses} from './course.js'
 import {pick,shuffled} from './review.js'
 export function tutorMessage(e){
  if(e.status===0)return 'Open Profile → Connect backup & AI and enter your pairing code on this device.'
@@ -72,8 +72,8 @@ export const patterns=stems.flatMap(stem=>{
 })
 const names=['Present','Past','Future']
 const normal=s=>s.replace(/[^א-ת]/g,'')
-export function writing({page,state,save,award,detail,cards,tokens,btn,el,single=false,level=levelAt(state.xp)}){
- const allowed=tenses(goals[level-1])
+export function writing({page,state,save,award,detail,cards,tokens,btn,el,single=false,level=1}){
+ const allowed=tenses(level)
  const active=new Set(allowed.filter(t=>!state.tenses||state.tenses.includes(t)))
  if(!active.size)active.add('Present')
  const bar=el('div','','tenses'),deck=el('div','','writing')
@@ -110,8 +110,8 @@ export function writing({page,state,save,award,detail,cards,tokens,btn,el,single
      }
      if(!card.isConnected)return
      if(judged){attempt(state,'write',correct,level);save()}
-     if(correct){state.writingLevels??={};state.writingLevels[level]=(state.writingLevels[level]||0)+1;state.written=(state.written||0)+1;award(20)}
-     result.replaceChildren(el('b',correct?'Correct · +20 XP':'Model answer'),el('h3',model),el('p',note))
+     if(correct){state.writingLevels??={};state.writingLevels[level]=(state.writingLevels[level]||0)+1;state.written=(state.written||0)+1;award()}
+     result.replaceChildren(el('b',correct?'Correct':'Model answer'),el('h3',model),el('p',note))
      tokens(result,c)
      check.remove()
      ask(result,english+' / '+model+' / '+answer)

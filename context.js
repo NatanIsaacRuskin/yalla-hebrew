@@ -35,7 +35,7 @@ export function contextCard({item,c,hero,prompt,controls,el,btn,lookup,grade}){
    controls.append(btn(item.target+' · '+item.meaning,()=>lookup(item.target,c,{e:item.meaning},c),'answer-key'),el('small',item.clue))
    const rate=right=>{
      grade(right)
-     controls.replaceChildren(btn(c.he+' · '+c.en,()=>lookup(c.he,c,{e:c.en,t:c.tr},c),'answer-key'),el('small',c.root),el('div',item.translation),el('b',right?'✓ +10 XP':'Back for another try',right?'good':'miss'))
+     controls.replaceChildren(btn(c.he+' · '+c.en,()=>lookup(c.he,c,{e:c.en,t:c.tr},c),'answer-key'),el('small',c.root),el('div',item.translation),el('b',right?'✓ Correct':'Back for another try',right?'good':'miss'))
    }
    const row=el('div','','row')
    row.append(btn('Missed it',()=>rate(false)),btn('Got it',()=>rate(true),'action'))

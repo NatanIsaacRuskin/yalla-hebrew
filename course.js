@@ -1,34 +1,33 @@
+import {peak} from './journey.js'
 const beginnerTier='Missing basics: she, this, days, numbers'
 export const path=[
-  {xp:0, name:"Foundation", topic:"Talk about today",
+  {name:"Foundation", topic:"Talk about today",
    goal:"Introduce yourself, order coffee and describe your routine.",
    tiers:["Survival core", "Everyday verbs", "Caf\u00e9 & food", "Little glue words", "Questions & amounts", "People", beginnerTier],
    lessons:["basics-1", "basics-2", "basics-3", "basics-4", "basics-5", "pres1-1", "pres1-4", "pron-1", "pron-2", "nouns-1", "pres2-1", "pres2-3"]},
-  {xp:1000, name:"Steps", topic:"Tell a story",
+  {name:"Steps", topic:"Tell a story",
    goal:"Say what happened, where you were and how you felt.",
    tiers:["Time", "Moving through the day", "How you feel", "More verbs", "Places", "New verbs 1: everyday actions", "Describing things"],
    lessons:["past1-1", "past1-4", "past1-2", "past1-3", "past2-1", "past2-3", "connect-1", "connect-2", "pron-4", "pres1-2", "pres1-3", "pres2-5", "pres2-7"]},
-  {xp:3000, name:"Columns", topic:"Make plans",
+  {name:"Columns", topic:"Make plans",
    goal:"Plan a trip, arrange a time and ask for what you need.",
    tiers:["Getting around", "Numbers & days", "Everyday nouns", "At the shop", "Pi'el verbs", "Hif'il verbs", "Numbers: teens and tens"],
    lessons:["fut1-1", "fut1-4", "fut1-2", "fut1-3", "fut1-5", "fut1-6", "fut2-1", "fut2-4", "nouns-3", "nouns-4", "nouns-5", "nouns-6"]},
-  {xp:6000, name:"Sanctuary", topic:"Connect ideas",
+  {name:"Sanctuary", topic:"Connect ideas",
    goal:"Explain a choice, compare options and talk about possibilities.",
    tiers:["Talking tools 2: linking ideas", "Daily verbs 1", "Daily verbs 2", "Hif'il and nif'al verbs", "Hitpa'el verbs", "Colours and feelings"],
    lessons:["connect-3", "nuance-1", "nuance-2", "linking-1", "linking-2", "pres2-2", "pres2-4", "pres2-6", "pres2-8", "past2-2", "past2-4", "past2-5", "past2-7"]},
-  {xp:10000, name:"Crown", topic:"Handle daily life",
+  {name:"Crown", topic:"Handle daily life",
    goal:"Talk about your apartment, family, possessions and health.",
    tiers:["Me, you, with, for", "Family", "Your apartment", "Rent and clothes", "Where things are", "Body and feeling sick", "Daily verbs 3"],
    lessons:["pron-3", "nouns-2", "relative-1", "relative-2", "relative-3", "relative-5", "linking-3", "more-1", "past2-6", "past2-8", "fut2-7", "fut2-10"]},
-  {xp:15000, name:"Beacon", topic:"Read and speak naturally",
+  {name:"Beacon", topic:"Read and speak naturally",
    goal:"Switch between everyday slang and formal Hebrew.",
    tiers:["Street talk 1", "Street talk 2", "Talking tools 1: fillers", "Weather, time and less", "Months 1", "Months 2, myself, each other"],
    lessons:["reading-1", "reading-2", "fut2-2", "fut2-5", "fut2-8", "fut2-11", "pual-1", "hofal-1"]},
-].map((step,i)=>({...step,level:i+1}))
-export const goals=path.map(s=>s.xp)
+].map((step,i)=>({...step,level:i+1,elo:1000+i*50}))
 export const topics=path.map(s=>s.topic)
-export const levelAt=xp=>goals.filter(n=>xp>=n).length
-export const tenses=xp=>['Present','Past','Future'].slice(0,levelAt(xp))
+export const tenses=level=>['Present','Past','Future'].slice(0,level)
 const past=new Set('sa-me-akh.happy et-mol.yesterday kvar.already af-e-khad.nobody kha-val-al-ha-zman.amazing kmo.like ba-sof.in kho-desh.month dav-ka.actually sakh-ha-kol.all al-ha-pa-nim.awful she-a-var.last be-ats-mi.by me-u-le.excellent a-rokh.long nu.come'.split(' '))
 const future=new Set('ma-khar.tomorrow nir-e.we-ll be-se-der.ok'.split(' '))
 // Highest-use conversational words come first. These bundles teach a
@@ -73,8 +72,7 @@ export function prepare(cards){
    }
  }
 }
-export function lessonsAt(lessons,xp){
- const level=levelAt(xp)
+export function lessonsAt(lessons,level){
  const byId=new Map(lessons.map(l=>[l.id,l]))
  return path.slice(0,level).flatMap(step=>step.lessons.map(id=>({...byId.get(id),level:step.level}))).map(l=>({...l,
    blocks:l.blocks.filter(b=>!(level<3&&/\bfuture\b/i.test(b)||level<2&&/\bpast\b/i.test(b)))
@@ -156,7 +154,7 @@ function originalSets(cards){
  return sets
 }
 
-// XP pays for construction. Reading and recall control the playable curriculum.
+// Permanent recall locks and readings control construction.
 export const requiredSets=5
 export const coreLessons=step=>step.lessons.slice(0,3)
 export function checkpoint(step,state,sets,locked){
@@ -165,13 +163,22 @@ export function checkpoint(step,state,sets,locked){
  const done=Math.max(state.previousSets?.[step.level]||0,groups.filter(g=>g.words.every(locked)).length)
  const pending=coreLessons(step).filter(id=>!state.read?.[id])
  const intro=next&&next.level<=3?next.lessons[0]:null
- const ready=!!next&&state.xp>=next.xp&&done>=requiredSets&&!pending.length
+ const ready=!!next&&peak(state)>=next.elo&&done>=requiredSets&&!pending.length
  const preview=ready&&intro&&!state.read?.[intro]?intro:null
  return {done,pending,preview,passed:ready&&!preview}
 }
 export function curriculum(state,sets,locked){
  for(const step of path){
-   if(state.xp<path[step.level]?.xp||!checkpoint(step,state,sets,locked).passed)return step.level
+   if(step.level<state.legacyLevel)continue
+   if(!checkpoint(step,state,sets,locked).passed)return step.level
  }
  return path.length
+}
+
+// v47 required both XP and lesson/set milestones. Preserve only actual unlocks.
+export function migrateLevels(state,sets,locked){
+ if(state.legacyLevel!=null)return
+ const thresholds=[0,1000,3000,6000,10000,15000]
+ const eligible=thresholds.filter(n=>n<=(state.xp||0)).length
+ state.legacyLevel=Math.min(eligible,curriculum({...state,peakElo:path.at(-1).elo},sets,locked))
 }

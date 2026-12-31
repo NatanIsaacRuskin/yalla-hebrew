@@ -11,7 +11,7 @@ import {soundControls,listening,stopAudio} from './listen.js'
 import {contextCard,passages} from './context.js'
 import {glossary} from './stories.js'
 import {conversation} from './conversation.js'
-import {goals,lessonsAt,path,checkpoint,coreLessons} from './course.js'
+import {lessonsAt,path,checkpoint,coreLessons} from './course.js'
 import {shuffled,pick,review} from './review.js'
 import {writing,ask} from './writing.js'
 import {temple} from './temple.js'
@@ -40,7 +40,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    if(mode==='always')annotate()
  }
  state.recalls??={}
- const award=n=>{state.xp+=n;save();counters()}
+ const award=()=>{save();counters()}
  const index=new Map(),sounds=new Map()
  const relatives=new Map(trees.flatMap(f=>f.nodes.map(n=>[n.he,n])))
  for(const c of cards){
@@ -298,7 +298,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
        recordRecall(c,ok)
        recall()
      }
-     panel.append(btn('Missed it',()=>rate(false)),btn('Knew it · +10 XP',()=>rate(true),'action'))
+     panel.append(btn('Missed it',()=>rate(false)),btn('Knew it',()=>rate(true),'action'))
    },'action')
    panel.append(reveal)
    page.append(panel,btn('Back to study',()=>study(group),'link'))
@@ -365,7 +365,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    const {pending,preview}=checkpoint(step,state,sets,locked)
    const id=pending[0]||preview
    if(!id)return null
-   return lessonsAt(course,preview?path[step.level].xp:step.xp).find(l=>l.id===id)
+   return lessonsAt(course,preview?step.level+1:step.level).find(l=>l.id===id)
  }
  function recordRecall(c,ok){
    attempt(state,'produce',ok,c.level,c.id)
@@ -377,7 +377,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      doc.update({words})
    }
    state.production[c.id]=review(state.production[c.id],ok,Date.now())
-   counters();state.count++;award(ok?10:0)
+   counters();state.count++;award()
  }
  function adaptive(g){
    state.setId=g.id;save()
@@ -447,7 +447,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      exercise({type,slide,item,c:card,hero,prompt,controls,el,btn,detail:openWord,grade:right=>{
        slide.leave()
        schedule(card,right,type)
-       award(right?10:0)
+       award()
      }})
      return slide
    }
@@ -456,7 +456,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      familyGame({node:card,reverse:rootRound++%2===1,hero,prompt,controls,el,btn,detail:openWord,grade:right=>{
        slide.leave()
        schedule(card,right,type)
-       award(right?10:0)
+       award()
      }})
      return slide
    }
@@ -465,7 +465,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      hunt({c:card,hero,prompt,controls,el,btn,lookup,grade:(right,helped)=>{
        slide.leave()
        schedule(card,right,type,helped)
-       award(right?10:0)
+       award()
      }})
      return slide
    }
@@ -475,7 +475,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      contextCard({item,c:card,hero,prompt,controls,el,btn,lookup,grade:right=>{
        slide.leave()
        schedule(card,right,'context')
-       award(right?10:0)
+       award()
        if(!item.audio)return
        const sound=soundControls({slide,src:item.audio,el,btn})
        sound.lastChild.remove()
@@ -522,9 +522,9 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
          attempt(state,'flip',success,card.level)
          Object.assign(card,{progress:result,due:result.due})
          slide.leave()
-         award(success?10:0)
+         award()
          controls.replaceChildren(el('h3',meaning),el('small',success?
-           '+10 XP · Review in '+result.days+(result.days===1?' day':' days'):'Try again in a minute'))
+           'Review in '+result.days+(result.days===1?' day':' days'):'Try again in a minute'))
          controls.append(btn('Remove from story review',()=>{
            if(state.storyWords[key]===card)delete state.storyWords[key]
            save()
@@ -579,13 +579,13 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
          if(correct){
            state.stories??={}
            state.stories[s.text]=true
-           award(15)
+           award()
          }
          const reveal=btn('Show translation',()=>{
            content.replaceChildren(el('h3',s.text),el('p',s.translation),el('p',s.clue))
            tokens(content,{title:s.text,story:s.level});ask(content,s.text);sheet.hidden=false;sheet.scrollTop=0
          },'link')
-         controls.append(el('small',(correct?'✓ +15 XP · ':'')+s.clue),reveal)
+         controls.append(el('small',(correct?'✓ Correct · ':'')+s.clue),reveal)
        },'option')
        return b
      })
@@ -600,7 +600,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      controls.hidden=true
      return slide
    }
-   const lessons=lessonsAt(course,goals[activeLevel()-1])
+   const lessons=lessonsAt(course,activeLevel())
    const candidates=lessons.filter(l=>l.id!==lastLesson&&l.blocks.some(b=>b.includes('ctbl cex')))
    const focus=candidates.filter(l=>l.level===activeLevel())
    const required=nextReading()
@@ -632,7 +632,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    let selected=typeof id==='number'?id:activeLevel()
    if(typeof id!=='string')id=null
    screen('Grammar','Lessons')
-   const lessons=lessonsAt(course,goals[activeLevel()-1])
+   const lessons=lessonsAt(course,activeLevel())
    const preview=nextReading()
    if(id&&preview?.id===id&&!lessons.some(l=>l.id===id))lessons.push(preview)
    function lesson(l){
@@ -666,7 +666,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
              if(b.textContent===target)b.classList.add('yes')
            }
            attempt(state,'grammar',text===target,l.level);save()
-           if(text===target){award(10);practice.append(el('p','Correct · +10 XP'))}
+           if(text===target){award();practice.append(el('p','Correct'))}
            else choice.classList.add('no')
            practice.append(btn('Continue practice',()=>question(i+1),'link'))
          })

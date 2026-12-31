@@ -5,6 +5,22 @@ const offset={meaning:-110,flip:-50,match:-120,produce:65,context:70,transfer:90
 const quests=[['Get 10 right',10],['Solve 2 reading clues',2],['Recall 3 different words',3]]
 const day=86400000
 const date=now=>new Date(now).toLocaleDateString('en-CA')
+// Seed from pre-Elo skill histories once. Subsequent answers update overall Elo
+// directly so there is no hidden balance to repay at the floor.
+const seed=s=>Math.round(skills.reduce((sum,k)=>sum+(s.ratings?.[k]?.score??1000),0)/skills.length)
+export const peak=s=>s.peakElo??Math.max(1000,s.elo??seed(s))
+export const floor=s=>peak(s)-50
+export const overall=s=>Math.max(floor(s),s.elo??seed(s))
+export const protectedScore=s=>overall(s)===floor(s)
+export function initElo(s){
+ s.peakElo=peak(s)
+ s.elo=overall(s)
+}
+function change(score,opponent,k,right){
+ const expected=1/(1+10**((opponent-score)/400))
+ const delta=Math.round(k*(Number(right)-expected))
+ return right?Math.max(1,delta):Math.min(-1,delta)
+}
 export const rating=(s,type)=>s.ratings?.[skills[skillFor[type]??0]]?.score??1000
 export const difficulty=(type,level=1)=>1000+(level-1)*80+(offset[type]||0)
 export function fit(s,type,level){
@@ -31,11 +47,18 @@ function celebrate(text){
 }
 export function attempt(s,type,right,level,id,now=Date.now()){
  const name=skills[skillFor[type]??0]
+ const challenge=difficulty(type,level)
+ const before=overall(s),high=peak(s)
+ s.elo=Math.max(high-50,before+change(before,challenge,12,right))
+ s.peakElo=Math.max(high,s.elo)
+ if(!right&&before>high-50&&protectedScore(s))celebrate('Elo protected · Your next win counts')
  s.ratings??={}
  const r=s.ratings[name]??={score:1000,n:0,won:0}
- const expected=1/(1+10**((difficulty(type,level)-r.score)/400))
- r.delta=Math.round((r.n<20?32:20)*(Number(right)-expected))
- r.score+=r.delta
+ const best=r.peak??r.score
+ const next=Math.max(best-50,r.score+change(r.score,challenge,r.n<20?32:20,right))
+ r.delta=next-r.score
+ r.score=next
+ r.peak=Math.max(best,next)
  r.n++
  if(right)r.won++
  // Count retention only after a successful recall separated by a real interval.
@@ -91,8 +114,8 @@ export function questsPanel(state,el){
  return box
 }
 export function journey({state,cards,openWord,page,el,btn,start,screen}){
- screen('My Hebrew','Progress')
- page.append(btn('← Temple',()=>start('temple'),'link'),questsPanel(state,el))
+ screen('My Hebrew',overall(state)+' Elo')
+ page.append(el('p','Peak '+peak(state)+' · Floor '+floor(state)+' · '+(protectedScore(state)?'Protected':'Up to 50 below peak')),btn('← Temple',()=>start('temple'),'link'),questsPanel(state,el))
  const list=el('section','','goals memory')
  list.append(el('h3','Core vocabulary'))
  const index=new Map(cards.map(c=>[c.id,c]))
@@ -123,7 +146,8 @@ export function journey({state,cards,openWord,page,el,btn,start,screen}){
    const r=state.ratings?.[name]
    const cell=el('div','','panel')
    cell.append(el('small',name),el('b',r?String(r.score):'—'),el('small',r?(r.delta>0?'+':'')+r.delta+' · '+r.won+'/'+r.n+' right':'Unrated'))
+   if(r)cell.append(el('small','Peak '+(r.peak??r.score)))
    board.append(cell)
  }
- page.append(board,el('p','Local Elo estimates start at 1,000. Harder challenges earn bigger rating gains. The first 20 attempts are provisional. Speaking is self-rated.'))
+ page.append(board,el('p','Each graded answer updates overall Elo and one skill. At 50 below peak, misses stop costing Elo and your next win counts immediately. Harder challenges earn bigger rating gains. The first 20 attempts are provisional. Speaking is self-rated.'))
 }

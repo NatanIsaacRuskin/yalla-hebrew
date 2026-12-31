@@ -70,8 +70,8 @@ export function extraCard({slide,hero,prompt,controls,el,btn,lookup,state,award,
      if(!assisted)attempt(state,'flip',right,v.level)
      state.extraReviews[v.key]=result
      slide.leave()
-     award(success?5:0)
-     row.replaceWith(el('b',success?'+5 XP · Review in '+result.days+(result.days===1?' day':' days'):'Review in a minute'))
+     award()
+     row.replaceWith(el('b',success?'Review in '+result.days+(result.days===1?' day':' days'):'Review in a minute'))
    }
    row.append(btn('Again',()=>answer(false)),btn(assisted?'With help':'I knew it',()=>answer(true),'tile primary'))
    controls.replaceChildren(el('h3',v.e),el('small',v.parts),row,extraSource(v,el))

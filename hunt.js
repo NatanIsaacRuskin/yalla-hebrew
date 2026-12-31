@@ -41,7 +41,7 @@ export function hunt({c,hero,prompt,controls,el,btn,lookup,grade}){
      const ok=guess===s.meaning&&proof===s.proof
      line.classList.toggle('solved',ok)
      grade(ok&&!helped,helped)
-     label.textContent=ok?(helped?'Solved with help':'Solved · +10 XP'):'Review the clues'
+     label.textContent=ok?(helped?'Solved with help':'Solved'):'Review the clues'
      controls.replaceChildren(btn(s.target+' · '+s.meaning,()=>lookup(s.target,c,{e:s.meaning},c),'answer-key'),
        el('b',s.proof,'he'),el('div',s.why),el('small',c.he+' · '+c.root))
      if(!ok)controls.append(el('small','Your picks · '+guess+' · '+proof))

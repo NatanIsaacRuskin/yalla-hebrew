@@ -138,7 +138,7 @@ export function familyGame({node,reverse,hero,prompt,controls,el,btn,detail,grad
    if(solved)return
    grade(ok)
    explore(node)
-   label.textContent=ok?'✓ +10 XP · Tap a branch':'Try again later · Tap a branch'
+   label.textContent=ok?'✓ Correct · Tap a branch':'Try again later · Tap a branch'
  }
  select(node)
  if(reverse){

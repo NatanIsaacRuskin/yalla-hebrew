@@ -1,11 +1,11 @@
-import {attempt,fit} from './journey.js'
+import {attempt,fit,overall,initElo,protectedScore} from './journey.js'
 import './keyboard.js'
 import {storyDeck} from './stories.js'
 import {gaps} from './listen.js'
 import {families} from './families.js'
 import {scenes} from './hunt.js'
 import {passages} from './context.js'
-import {prepare,priorSets,wordSets,curriculum,goals,tenses} from './course.js'
+import {prepare,priorSets,wordSets,curriculum,tenses,migrateLevels} from './course.js'
 import {review,pick,shuffled,choose} from './review.js'
 const stream=document.querySelector('#stream')
 const stats=document.querySelector('#stats')
@@ -15,7 +15,7 @@ const db=await window.claude.use('db')
 const doc=db.doc('data/users/local/progress')
 const data=(await doc.get()).data()||{}
 const stars=data.stars||{}, progress=data.words||{}
-const state=JSON.parse(localStorage.getItem('yalla-fresh-v1')||'null')||{reviews:{},xp:0,best:0}
+const state=JSON.parse(localStorage.getItem('yalla-fresh-v1')||'null')||{reviews:{},best:0}
 state.production??={}
 state.dictation??={}
 state.sentences??={}
@@ -35,6 +35,8 @@ if(!state.previousSets){
    if(g.id===state.setId)state.setId=sets.find(s=>s.words.some(w=>w.id===(g.words.find(c=>!locked(c))||g.words[0]).id))?.id
  }
 }
+migrateLevels(state,sets,locked)
+initElo(state)
 const activeLevel=()=>curriculum(state,sets,locked)
 let short,pools,stage,windowSize
 function updateCourse(){
@@ -81,14 +83,15 @@ save()
 const history=[],types=[]
 let mode,current,combo,queue=[],lastIndex=0
 const today=()=>new Date().toLocaleDateString('en-CA')
-let lastXP=state.xp
+let lastRating=overall(state)
 function counters(){
  if(state.day!==today()){state.day=today();state.count=0}
  updateCourse()
+ const score=overall(state)
  stats.innerHTML=
- '<span>'+state.count+' today</span><b>ϟ '+state.xp+' XP</b>'
- if(state.xp>lastXP)stats.querySelector('b').classList.add('earned')
- lastXP=state.xp
+ '<span>'+state.count+' today</span><b>'+score+' Elo'+(protectedScore(state)?' · Safe':'')+'</b>'
+ if(score>lastRating)stats.querySelector('b').classList.add('earned')
+ lastRating=score
 }
 const button=(text,cls,fn)=>{
  const b=document.createElement('button')
@@ -121,14 +124,14 @@ function schedule(word,right,source,assisted=false){
    return
  }
  const retry=[source==='meaning'?'flip':source,source].find(t=>enabled(t)&&pools[t]?.includes(word))
- if(retry)queue.splice(3+Math.floor(Math.random()*4),0,{type:retry,card:word,retry:true})
+ if(retry)queue.splice(protectedScore(state)?0:3+Math.floor(Math.random()*4),0,{type:retry,card:word,retry:true})
 }
 const nextStory=storyDeck()
 function plan(){
  const previous=types.at(-1)
  const enabled=sessionType?[sessionType]:mix.filter(t=>state.types?state.types.includes(t):!['listen','dictation'].includes(t))
  const slot=turn++%10
- if(slot===2&&!sessionType){
+ if((slot===2||slot===8&&protectedScore(state))&&!sessionType){
    const due=[...weaknesses(),...dueCards()].find(p=>enabled.includes(p.type)&&p.type!==previous&&
      !history.slice(-4).includes(p.card.id)&&!queue.some(q=>q.card===p.card))
    if(due){
@@ -231,12 +234,13 @@ slide.nextElementSibling?.scrollIntoView({behavior:matchMedia('(prefers-reduced-
    state.count++
    if(correct!==null){
      combo=correct?combo+1:0
-     const points=correct&&type!=='match'?10+Math.min(5,combo-1):0
-     state.xp+=points
+     const before=overall(state)
      for(const [word,right] of answers){
        schedule(word,right,type)
      }
-     feedback.innerHTML=type==='match'?'<b class="good">'+explain+'</b>':(correct?'<b class="good">Correct · +'+points+' XP'+(combo>1?' · '+combo+' in a row':'')+'</b>':'<b class="miss">Keep practicing</b>')+'<span>'+explain+'</span>'
+     const delta=overall(state)-before
+     const change=delta?' · '+(delta>0?'+':'')+delta+' Elo':''
+     feedback.innerHTML=type==='match'?'<b class="good">'+explain+change+'</b>':(correct?'<b class="good">Correct'+change+(combo>1?' · '+combo+' in a row':'')+'</b>':'<b class="miss">Keep practicing'+change+'</b>')+'<span>'+explain+'</span>'
    }
    counters()
    save()
@@ -297,7 +301,7 @@ slide.nextElementSibling?.scrollIntoView({behavior:matchMedia('(prefers-reduced-
    prompt.innerHTML+='<p>'+c.en+'</p>'
    options(['Masculine','Feminine'],c.gender.startsWith('f')?'Feminine':'Masculine',root)
  }else if(type==='verb'){
-   const tense=pick(tenses(goals[stage-1])),forms=tense==='Present'?c.present:c.forms[tense==='Past'?1:2]
+   const tense=pick(tenses(stage)),forms=tense==='Present'?c.present:c.forms[tense==='Past'?1:2]
    const i=pick([0,1,2,3])
    const people=tense==='Present'?['He','She','They (m)','They (f)']:['I','He','She','They']
    label.textContent=people[i]+' · '+tense
@@ -319,7 +323,7 @@ slide.nextElementSibling?.scrollIntoView({behavior:matchMedia('(prefers-reduced-
  }else if(type==='word'){
    const forms=c.forms
    controls.innerHTML='<div class="details"><b>'+c.en+'</b>'+root+'</div>'+details(c)
-   if(forms)controls.innerHTML+='<div class="details">He · '+tenses(goals[stage-1]).join(' / ')+'<b>'+[forms[0],forms[1][1],forms[2][1]].slice(0,stage).map(f=>'<bdi>'+f+'</bdi>').join(' · ')+'</b></div>'
+   if(forms)controls.innerHTML+='<div class="details">He · '+tenses(stage).join(' / ')+'<b>'+[forms[0],forms[1][1],forms[2][1]].slice(0,stage).map(f=>'<bdi>'+f+'</bdi>').join(' · ')+'</b></div>'
  }else if(type==='sentence'){
    prompt.innerHTML='<div class="reading" lang="he" dir="rtl"></div>'
    c.sentence[0].split(/\s+/).forEach((word,i)=>{
@@ -379,11 +383,9 @@ slide.nextElementSibling?.scrollIntoView({behavior:matchMedia('(prefers-reduced-
        }
        if(ok){
          prompt.innerHTML='<h2>'+(++pairs)+' / '+group.length+'</h2>'
-         feedback.textContent=word.root
-         ui.award(10)
-         feedback.textContent=word.he+' · '+word.root+' · +10 XP'
+         feedback.textContent=word.he+' · '+word.root
          if(pairs===group.length){
-           grade(!missed.size,'All pairs matched · +'+pairs*10+' XP',group.map(a=>[a,!missed.has(a)]))
+           grade(!missed.size,'All pairs matched',group.map(a=>[a,!missed.has(a)]))
            if(onMatched)onMatched(next)
            else if(mode==='practice')ui.afterMatch(next)
          }
@@ -475,7 +477,7 @@ function dueCards(){
 }
 function weaknesses(){
  const seen=new Set()
- return dueCards().filter(t=>track(t.type)[t.card.id].misses>=2)
+ return dueCards().filter(t=>track(t.type)[t.card.id].misses>=(protectedScore(state)?1:2))
    .sort((a,b)=>track(b.type)[b.card.id].misses-track(a.type)[a.card.id].misses)
    .filter(t=>!seen.has(t.card.id)&&seen.add(t.card.id)).slice(0,5)
 }

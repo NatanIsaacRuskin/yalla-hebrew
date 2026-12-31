@@ -39,7 +39,7 @@ export function adaptiveCard({slide,g,state,locked,el,btn,detail,hooks,recordRec
    if(!guided)recordRecall(c,ok)
    else save()
    const finished=g.words.every(locked)
-   const result=guided?(ok?'Good. Try without help next time.':'Let’s revisit this one.'):(finished?'Set locked ✓':ok?'✓ +10 XP · '+state.recalls[c.id]+' / 3':'Review again soon')
+   const result=guided?(ok?'Good. Try without help next time.':'Let’s revisit this one.'):(finished?'Set locked ✓':ok?'✓ Correct · '+state.recalls[c.id]+' / 3':'Review again soon')
    label.textContent=guided?'Guided practice':'Recall'
    prompt.replaceChildren(title(),btn(c.he,()=>detail(c),'big'),el('div',c.tr,'tr'),el('div',c.en))
    controls.replaceChildren(el('b',result,ok?'good':'miss'),el('small',c.root))
@@ -69,7 +69,7 @@ export function adaptiveCard({slide,g,state,locked,el,btn,detail,hooks,recordRec
    }
    controls.replaceChildren(btn(c.he,()=>detail(c),'big'),el('small',c.root))
    const row=el('div','','row')
-   row.append(btn('Missed it',()=>complete(false,false)),btn('Knew it · +10 XP',()=>complete(true,false),'action'))
+   row.append(btn('Missed it',()=>complete(false,false)),btn('Knew it',()=>complete(true,false),'action'))
    controls.append(row)
  },'action')
  input.oninput=()=>reveal.textContent=input.value.trim()?'Check Hebrew':'Reveal Hebrew'
