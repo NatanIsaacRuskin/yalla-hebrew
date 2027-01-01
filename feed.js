@@ -1,3 +1,4 @@
+import {studied,closestTexts} from './practice-pool.js'
 import {attempt} from './journey.js'
 import './keyboard.js'
 import {storyDeck} from './stories.js'
@@ -39,7 +40,7 @@ upgradeOrder(state,cards,sets,locked)
 migrateLevels(state,sets,locked)
 
 const activeLevel=()=>curriculum(state,sets,locked)
-let short,pools,stage,windowSize
+let short,pools,reviewPools,stage,windowSize
 function updateCourse(){
  const level=activeLevel()
  // Introduce a small group of new sets at every level. Old material stays
@@ -76,6 +77,10 @@ pools={
   build:short.filter(c=>c.tokens.length>=3&&c.tokens.length<=6&&c.sentence[0].length<39&&c.sentence[2].length<50&&!/[,:;]/.test(c.sentence[0])),
   word:short.filter(c=>c.sentence[0].length<44&&c.sentence[2].length<55)
 }
+ // Review includes material encountered outside the current feed window.
+ const fullContext=pools.context
+ reviewPools={roots:pools.roots,produce:available,flip:available,transfer:fullContext,
+   dictation:fullContext.filter(c=>passages.find(p=>p.id===c.id).audio).concat(gaps.filter(g=>g.level<=stage))}
  for(const type of ['hunt','context']){
    const early=pools[type].filter(c=>first.includes(c))
    pools[type]=early.length>=4?early:[...new Set([...early,...pools[type]])].slice(0,5)
@@ -84,7 +89,7 @@ pools={
  pools.dictation=pools.context.filter(c=>passages.find(p=>p.id===c.id).audio).concat(gaps.filter(g=>g.level<=stage))
 }
 updateCourse()
-const labels={roots:'Root trees',hunt:'Clue hunt',dictation:'Listen & fill',transfer:'Use it again',produce:'English → Hebrew',listen:'Listening',context:'From context',focus:'Set practice',story:'Short stories',grammar:'Grammar lesson',write:'Write in Hebrew',gender:'Which gender?',meaning:'Pick the meaning',flip:'Flashcard',match:'Match four pairs',sentence:'Tap a word',word:'Word break',build:'Build the sentence'}
+const labels={verb:'Conjugation',roots:'Root trees',hunt:'Clue hunt',dictation:'Listen & fill',transfer:'Use it again',produce:'English → Hebrew',listen:'Listening',context:'From context',focus:'Set practice',story:'Short stories',grammar:'Grammar lesson',write:'Write in Hebrew',gender:'Which gender?',meaning:'Pick the meaning',flip:'Flashcard',match:'Match four pairs',sentence:'Tap a word',word:'Word break',build:'Build the sentence'}
 const mix=['roots','hunt','produce','transfer','dictation','listen','context','context','focus','story','grammar','write','story','meaning','meaning','verb','flip','match','gender','build','sentence','word','verb','flip']
 if(state.types&&!state.contextAdded&&mix.filter(t=>t!=='context'&&t!=='listen').every(t=>state.types.includes(t)))state.types.push('context')
 state.contextAdded=true
@@ -140,6 +145,32 @@ function schedule(word,right,source,assisted=false){
  if(retry)queue.splice(3+Math.floor(Math.random()*4),0,{type:retry,card:word,retry:true})
 }
 const nextStory=storyDeck()
+let sessionPool
+function practicePool(type){
+ const known=c=>studied(c,state,locked)
+ const available=cards.filter(c=>c.level<=stage)
+ const prefer=(items,fallback)=>{
+   const familiar=items.filter(known)
+   return familiar.length?familiar:fallback
+ }
+ if(type==='produce')return prefer(available,currentSet()?.words||short.slice(0,5))
+ if(type==='verb')return prefer(available.filter(c=>c.forms),pools.verb.slice(0,4))
+ if(type==='roots'){
+   const knownNodes=pools.roots.filter(n=>known(n.family.base)||state.roots[n.id]?.reps)
+   return knownNodes.length?knownNodes:null
+ }
+ if(['context','hunt','transfer','dictation'].includes(type)){
+   const source=type==='hunt'?scenes:passages
+   const byId=new Map(available.map(c=>[c.id,c]))
+   const texts=source.filter(s=>s.level<=stage&&byId.has(s.id)&&(type!=='dictation'||s.audio))
+   if(type==='dictation')texts.push(...gaps.filter(g=>g.level<=stage))
+   const matches=texts.filter(s=>s.human?ui.familiar(s.target):known(byId.get(s.id)))
+   const pool=matches.length?matches:texts
+   const ranked=closestTexts(pool,s=>s.text,ui.familiar)
+   if(!matches.length&&ranked===pool)return pools[type]
+   return ranked.map(s=>s.human?s:byId.get(s.id))
+ }
+}
 function plan(){
  const previous=types.at(-1)
  const enabled=sessionType?[sessionType]:mix.filter(t=>state.types?state.types.includes(t):!['listen','dictation'].includes(t))
@@ -164,9 +195,13 @@ function plan(){
    if(card.id){history.push(card.id);if(history.length>30)history.shift()}
    return {type,card}
  }
+ if(sessionType&&['listen','speak'].includes(type))return {type,card:{known:ui.familiar}}
  if(['listen','speak','focus','grammar','write'].includes(type))return {type}
  let card
- if(type==='roots'){
+ if(sessionPool?.length){
+   const fresh=sessionPool.filter(c=>!history.slice(-Math.min(12,sessionPool.length-1||1)).includes(c.id))
+   card=choose(fresh.length?fresh:sessionPool,history,stars,progress,track(type))
+ }else if(type==='roots'){
    const last=history.map(id=>pools.roots.find(n=>n.id===id)).filter(Boolean).at(-1)
    const pool=pools.roots.filter(n=>n.family!==last?.family)
    const familiar=pool.filter(n=>locked(n.family.base)||state.production[n.family.base.id]?.reps)
@@ -211,6 +246,7 @@ function show({card:c,type,group,onMatched,existing}){
  if(['roots','hunt','transfer','dictation','listen','speak','story','grammar','write','context'].includes(type))return ui.learningCard(type,c)
  const slide=existing||document.createElement('article')
  slide.dataset.game=type
+ slide.dataset.word=c.id
  if(['build','match','sentence','word'].includes(type))slide.className='compact'
  slide.innerHTML='<div class="hero"><div class="label"></div><div class="prompt"></div></div><div class="controls"></div><div class="feedback" aria-live="polite"></div>'
  const find=s=>slide.querySelector('.'+s)
@@ -472,7 +508,7 @@ function scroll(){
  current.updateMark?.()
  current.activate?.()
  lastIndex=index
- if(mode==='feed')fill()
+ if(mode==='feed'&&(sessionPool?.length!==1||sessionType==='verb'))fill()
 }
 stream.addEventListener('scroll',scroll,{passive:true})
 stream.addEventListener('scrollend',()=>{
@@ -490,7 +526,7 @@ function message(title,body,action,fn){
 }
 function dueCards(){
  const now=Date.now()
- return ['roots','produce','transfer','dictation','flip'].flatMap(type=>pools[type].filter(c=>track(type)[c.id]?.due<=now)
+ return ['roots','produce','transfer','dictation','flip'].flatMap(type=>reviewPools[type].filter(c=>track(type)[c.id]?.due<=now)
    .map(card=>({type,card,due:track(type)[card.id].due}))).sort((a,b)=>a.due-b.due)
 }
 function weaknesses(){
@@ -502,13 +538,17 @@ function weaknesses(){
 const learnBack=button('← Learn','link',()=>start('sets'))
 const logo=document.querySelector('header strong')
 function start(which,target){
- const drill=which==='practice'||which==='due'||(which==='feed'&&['roots','verb'].includes(target))
+ const practicing=(which==='feed'&&!!target)||which==='weak'
+ const drill=which==='practice'||which==='due'||practicing
+ learnBack.textContent=practicing?'← Practice':'← Learn'
+ learnBack.onclick=()=>start(practicing?'write':'sets')
  logo.hidden=drill
  if(drill)logo.after(learnBack)
  else learnBack.remove()
  sessionType=which==="feed"?target:null
+ sessionPool=sessionType?practicePool(sessionType):null
  mode=which
- document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.mode===(mode==='grammar'?'sets':mode)))
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.mode===(practicing?'write':['due','grammar','practice','extras','extraRound'].includes(mode)?'sets':mode)))
  current=null
  for(const child of stream.children)child.dispose?.()
  ui.reset()
@@ -546,7 +586,9 @@ function start(which,target){
    types.push('meaning')
    current=show(sessionType||state.types?.length?plan():{type:'meaning',card})
    current.activate?.()
-   fill()
+   if(sessionPool?.length===1&&sessionType!=='verb'){
+     message('One available prompt','Learn more words to expand this activity.','Continue learning',()=>start('sets'))
+   }else fill()
  }
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>start(b.dataset.mode))

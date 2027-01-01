@@ -1,3 +1,4 @@
+import {closestTexts} from './practice-pool.js'
 import {timings} from './timings.js'
 import {attempt} from './journey.js'
 import {passages} from './context.js'
@@ -73,11 +74,12 @@ let playing
 export function stopAudio(){playing?.pause();playing=null}
 export function listening({speak=false,focus=[],level,state,award,slide,hero,prompt,controls,el,btn,tokens}){
  state.listening??={}
- const available=tracks.filter(c=>(c.cue||cues[c.id])[0]<=level)
+ const eligible=tracks.filter(c=>(c.cue||cues[c.id])[0]<=level)
+ const available=focus.known?closestTexts(eligible,c=>c.he,focus.known):eligible
  const fresh=available.filter(c=>!history.slice(1-available.length).includes(c.id))
  const pool=fresh.length?fresh:available
  const memory=speak?(state.speaking??={}):state.listening
- const related=pool.filter(c=>focus.some(w=>c.he.split(/[^א-ת]+/).includes(w.key)))
+ const related=focus.known?[]:pool.filter(c=>focus.some(w=>c.he.split(/[^א-ת]+/).includes(w.key)))
  const candidates=related.length&&Math.random()<.65?related:pool
  const clip=choose(candidates,history,{}, {},memory)
  history.push(clip.id)

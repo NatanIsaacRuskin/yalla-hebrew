@@ -72,14 +72,16 @@ export const patterns=stems.flatMap(stem=>{
 })
 const names=['Present','Past','Future']
 const normal=s=>s.replace(/[^א-ת]/g,'')
-export function writing({page,state,save,award,detail,cards,tokens,btn,el,single=false,level=1}){
+export function writing({page,state,save,award,detail,cards,tokens,btn,el,known,single=false,level=1}){
  const allowed=tenses(level)
  const active=new Set(allowed.filter(t=>!state.tenses||state.tenses.includes(t)))
  if(!active.size)active.add('Present')
  const bar=el('div','','tenses'),deck=el('div','','writing')
  page.replaceChildren(bar,deck)
  page.classList.add('writer')
- const pool=patterns.map(([key,...parts])=>[cards.find(c=>c.key===key),...parts]).filter(x=>x[0]?.forms&&x[0].level<=level)
+ const available=patterns.map(([key,...parts])=>[cards.find(c=>c.key===key),...parts]).filter(x=>x[0]?.forms&&x[0].level<=level)
+ const familiar=known?available.filter(([c])=>known(c)):[]
+ const pool=familiar.length?familiar:available
  let bag=[]
  function add(){
    if(!bag.length)bag=shuffled(pool.flatMap(p=>[...active].map(t=>[p,names.indexOf(t)])))

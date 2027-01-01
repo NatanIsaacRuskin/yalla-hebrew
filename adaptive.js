@@ -25,7 +25,7 @@ export function adaptiveCard({slide,g,state,locked,el,btn,detail,hooks,recordRec
  const {c,support}=nextPrompt(g,state,locked)
  const hero=el('div','','hero'),prompt=el('div','','prompt'),controls=el('div','','controls')
  const label=el('div',support?'With support':'Recall','label')
- const next=done?btn('Back to sets',()=>done(true),'next'):btn('↑   Swipe up for next',()=>slide.nextElementSibling?.scrollIntoView({behavior:'smooth'}),'next')
+ const next=done?btn('Back to Learn',()=>done(true),'next'):btn('↑   Swipe up for next',()=>slide.nextElementSibling?.scrollIntoView({behavior:'smooth'}),'next')
  hero.append(label,prompt)
  slide.replaceChildren(hero,controls,next)
  state.recentPractice=[c.id,...(state.recentPractice||[]).filter(id=>id!==c.id)].slice(0,2)
@@ -45,7 +45,7 @@ export function adaptiveCard({slide,g,state,locked,el,btn,detail,hooks,recordRec
    controls.replaceChildren(el('b',result,ok?'good':'miss'),el('small',c.root))
    if(!ok&&hook)controls.append(el('small',hook))
    controls.append(el('div',c.sentence[0],'he'),el('small',c.sentence[2]))
-   if(done)next.replaceWith(btn(finished?'Back to sets':'Continue →',()=>done(finished),'next'))
+   if(done)next.replaceWith(btn(finished?'Back to Learn':'Continue →',()=>done(finished),'next'))
  }
  if(support){
    prompt.append(el('p','Pick the Hebrew. This step gives you a hint without counting toward a lock.'))

@@ -1,3 +1,4 @@
+import {studied} from './practice-pool.js'
 import {attempt,journey,questsPanel} from './journey.js'
 import {installExtra,extraMenu,extraCard,extraSource} from './extra.js'
 import {enableWords,resolveWord,choiceLookup} from './lookup.js'
@@ -29,6 +30,7 @@ const load=name=>fetch('data/'+name+'.json').then(r=>r.json())
 const [dictionary,course,extras]=await Promise.all([load('dictionary'),load('lessons'),load('extended')])
 installExtra(extras,dictionary)
 export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel,state,save,counters,cards,data,progress,stars,doc,start,stream,button,show,labels,mix}){
+ const known=c=>studied(c,state,locked)
  const hooks=data.hooks||{}
  const pronunciation=button('?','inspect',()=>{
    const mode=document.documentElement.dataset.reading
@@ -80,7 +82,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    if(state.extraReviews?.[key]?.reps)return true
    if(!storyIndex.has(key))storyIndex.set(key,resolveWord(key,index,dictionary,glossary).card)
    const c=storyIndex.get(key)
-   return !!(c&&(locked(c)||state.reviews[c.id]?.reps||state.production[c.id]?.reps||state.sentences[c.id]?.reps))
+   return !!c&&known(c)
  }
  // Keep the source spelling on each text node. Reading help must never
  // rewrite answer values or replace buttons and their event handlers.
@@ -268,7 +270,6 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    page.append(bar,el('h3',path[selected-1].topic))
  }
  let group
- const ready=g=>g.words.every(c=>c.level<=activeLevel())
  const mastered=c=>state.recalls[c.id]>=3
  const count=g=>g.words.filter(locked).length
  function learn(){
@@ -281,8 +282,11 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    if(passed)next.append(btn('Review due words',()=>start('due'),'action'))
    else if(words){
      const remaining=group.words.length-count(group)
-     next.append(el('h3',group.title),el('p',remaining+(remaining===1?' word left':' words left')+' in this set'),btn('Continue practice →',()=>adaptive(group),'action'))
-   }else next.append(el('h3',course.find(l=>l.id===target).title),btn('Continue reading →',()=>grammar(target),'action'))
+     const fresh=group.words.filter(c=>!known(c)&&!state.production[c.id])
+     const introduce=fresh.length&&!state.intros?.[group.id]
+     const info=introduce?fresh.length+(fresh.length===1?' new word':' new words')+' · Read first, then recall':remaining+(remaining===1?' word left':' words left')+' · Recall each three times'
+     next.append(el('h3',group.title),el('p',info),btn('Continue learning →',()=>introduce?study(group):adaptive(group),'action'))
+   }else next.append(el('h3',course.find(l=>l.id===target).title),btn('Continue learning →',()=>grammar(target,false,false,true),'action'))
    hub.append(next)
    function row(label,stat,action){
      const b=btn('',action,'step-link')
@@ -292,11 +296,11 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    hub.append(el('h3','Your course'))
    row('Word sets',done+' / '+list.length,()=>groups(step.level))
    row('Grammar',read+' / '+step.lessons.length,()=>grammar(step.level))
-   row('Word review',dueCards().length+' due',()=>start('due'))
+   const due=dueCards().length
+   if(due)row('Daily review',due+' due',()=>start('due'))
+   else hub.append(el('small','Daily review · Nothing due right now','review-empty'))
    const tools=el('details','','learn-more')
-   tools.append(el('summary','More practice'))
-   const drills=el('div','','learn-tools')
-   drills.append(btn('Root trees',()=>start('feed','roots')),btn('Conjugation',()=>start('feed','verb')))
+   tools.append(el('summary','Word of the day & roots'))
    const menu=el('details')
    menu.append(el('summary','Browse root families'))
    for(const f of trees)menu.append(btn(f.base.he+' · '+f.base.en,()=>openWord(f.base),'family-link'))
@@ -304,7 +308,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    const pool=activeLevel()===1?sets.slice(0,Math.min(18,8+done)).flatMap(s=>s.words):available
    const day=new Date()
    const daily=pool[Math.floor(Date.UTC(day.getFullYear(),day.getMonth(),day.getDate())/86400000)%pool.length]
-   tools.append(drills,menu,btn('Word of the day   ·   '+daily.he+'   ›',()=>openWord(daily),'daily'))
+   tools.append(menu,btn('Word of the day   ·   '+daily.he+'   ›',()=>openWord(daily),'daily'))
    hub.append(tools,btn('Extra vocabulary  ›',()=>start('extras'),'link'))
    page.append(hub)
  }
@@ -324,7 +328,9 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
  function study(g){
    group=g;state.setId=g.id;save()
    screen(g.title,'Study')
-   page.append(btn('Adaptive practice',()=>adaptive(g),'action'))
+   page.append(btn('Start recall practice →',()=>{
+     state.intros??={};state.intros[g.id]=true;save();adaptive(g)
+   },'action'))
    page.append(btn('← All sets',()=>groups(g.level),'link'),el('p','Tap a word for its meaning. Tap again for forms, examples and your hook.'))
    for(const c of g.words){
      const b=btn('',()=>openWord(c),'study')
@@ -352,7 +358,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    screen(group.title,'Recall')
    if(!bag.length){
      page.append(el('h2','Set complete!'),el('p','You recalled each word three times in a row. They’ll come back for spaced review.'),
-      btn('Next set',()=>study(sets.slice(sets.indexOf(group)+1).find(ready)||sets.find(ready)),'action'),
+      btn('Continue learning →',learn,'action'),
       btn('Practice again',()=>{for(const c of group.words)state.recalls[c.id]=0;save();recall(true)}))
      return
    }
@@ -455,7 +461,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    start('practice')
    const slide=el('article','','learning focus')
    stream.append(slide)
-   adaptiveCard({slide,g,state,locked,el,btn,detail:openWord,hooks,recordRecall,save,done:finished=>finished?start('sets',g.level):adaptive(g),match:()=>{group=g;match()}})
+   adaptiveCard({slide,g,state,locked,el,btn,detail:openWord,hooks,recordRecall,save,done:finished=>finished?start('sets'):adaptive(g),match:()=>{group=g;match()}})
  }
  function focusCard(introduce){
    const slide=el('article','','learning focus')
@@ -702,7 +708,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    controls.append(readButton)
    return slide
  }
- function grammar(id,fromFeed=false,fromTemple=false){
+ function grammar(id,fromFeed=false,fromTemple=false,guided=false){
    const browse=level=>grammar(level,false,fromTemple)
    const back=()=>fromTemple?btn('← Temple',()=>start('temple'),'link'):btn('← Learn',()=>start('sets'),'link')
    let selected=typeof id==='number'?id:activeLevel()
@@ -758,6 +764,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
        state.read={...state.read,[l.id]:true};save();counters()
        if(fromFeed){page.hidden=true;stream.hidden=false;fromFeed();return}
        if(l.level>selected)return start('temple')
+       if(guided)return learn()
        const next=lessons[lessons.indexOf(l)+1]
        if(next?.level===l.level)lesson(next)
        else start('temple')
@@ -782,11 +789,11 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      screen('Your Temple','Learning path')
      temple(page,state,cards,locked,sets,course,start)
      const progress=el('div')
-     progress.append(btn('Word review  ›',()=>start('journey'),'action'),questsPanel(state,el))
+     progress.append(btn('My vocabulary  ›',()=>start('journey'),'action'),questsPanel(state,el))
      page.append(progress)
    }else if(mode==='more'){
      screen('Profile','Your Hebrew')
-     page.append(releaseInfo(el,btn),btn('My Hebrew · Word review',()=>start('journey'),'list'))
+     page.append(releaseInfo(el,btn),btn('My vocabulary',()=>start('journey'),'list'))
      window.yallaProfile?.(page,el,btn)
      page.append(btn('Feed settings',settings,'list'),btn('Saved',()=>start('saved'),'list'))
      const search=el('input')
@@ -823,22 +830,25 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      const level=target||activeLevel()
      const switcher=el('div','','reading-options modes')
      const body=el('div','','mode-body')
-     const tabs=['Read','Listen','Write','Convo']
+     const tabs=['Read','Listen','Write','Convo','Drills']
+     const learned=cards.filter(c=>c.level<=level&&known(c))
      function change(tab){
        stopSong?.();stopSong=null
        switcher.replaceChildren(...tabs.map(t=>btn(t,()=>change(t),t===tab?'on':'link')))
        body.replaceChildren()
        body.className='mode-body'
-       if(tab==='Convo')conversation({body,level,tokens,btn,el,state,award,known:cards.filter(c=>c.level<=level&&(locked(c)||state.production[c.id]?.reps)).sort((a,b)=>(state.production[b.id]?.last||0)-(state.production[a.id]?.last||0)).slice(0,20).map(c=>c.he)})
-       else if(tab==='Write')writing({page:body,state,save,award,detail,cards,tokens,btn,el,level})
+       if(tab==='Convo')conversation({body,level,tokens,btn,el,state,award,known:learned.slice().sort((a,b)=>(state.production[b.id]?.last||0)-(state.production[a.id]?.last||0)).slice(0,20).map(c=>c.he)})
+       else if(tab==='Write')writing({page:body,known,state,save,award,detail,cards,tokens,btn,el,level})
        else{
-         const read=tab==='Read'
-         const modes=read?['hunt','context','story','transfer','produce']:['listen','dictation','speak']
-         body.append(el('h2',read?'Read for clues':'Train your ear'),el('p',read?'Use the story to work out unfamiliar words.':'Play at full speed or slow it down.'))
-         const hints={speak:'Say it aloud, listen and compare',hunt:'Pick a meaning, then prove it',context:'Infer a word without choices',story:'Read a scene and answer a question',transfer:'Fill a gap in a new sentence',produce:'Recall a word from memory',listen:'Answer a question by ear',dictation:'Type the word you hear'}
+         const read=tab==='Read',drills=tab==='Drills'
+         const modes=drills?['produce','verb','roots']:read?['story','hunt','context','transfer']:['listen','dictation','speak']
+         body.append(el('h2',drills?'Recall & forms':read?'Read for clues':'Train your ear'))
+         const description=drills?'Recall words, change verb forms and explore related words.':read?'Use familiar words to figure out new ones.':'Listen for familiar words at normal or slow speed.'
+         body.append(el('p',learned.length?description:'Try a starter round or visit Learn to build your vocabulary.'))
+         const hints={verb:learned.some(c=>c.forms)?'Change a familiar verb to fit the subject':'Starter verbs in unlocked tenses',roots:'Connect a verb to words from its family',speak:'Say it aloud, listen and compare',hunt:'Pick a meaning, then prove it',context:'Infer a word without choices',story:'Read a scene and answer a question',transfer:'Fill a gap in a new sentence',produce:learned.length?learned.length+' familiar '+(learned.length===1?'word':'words')+' to recall':'Start with your first set',listen:'Answer a question by ear',dictation:'Type the word you hear'}
          body.classList.add('practice-menu')
          const weak=weaknesses()
-         if(read&&weak.length){
+         if(drills&&weak.length){
            const row=btn('',()=>start('weak'),'list')
            const copy=el('div')
            copy.append(el('b','Trouble spots · '+weak.length),el('small','Repeated misses · '+[...new Set(weak.map(w=>labels[w.type]))].join(' · ')))
@@ -852,7 +862,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
            row.append(copy,el('span','›'))
            body.append(row)
          }
-         if(!read)body.append(btn('Songs',()=>{stopSong=songs(body,el,btn,()=>change('Listen'),familiar)},'list'))
+         if(tab==='Listen')body.append(btn('Songs',()=>{stopSong=songs(body,el,btn,()=>change('Listen'),familiar)},'list'))
        }
        state.practiceTab=tab;save()
      }

@@ -72,7 +72,7 @@ export function questsPanel(state,el){
  return box
 }
 export function journey({state,cards,openWord,page,el,btn,start,screen}){
- screen('My Hebrew','Word review')
+ screen('My vocabulary','Progress')
  page.append(btn('← Temple',()=>start('temple'),'link'))
  const list=el('section','','goals memory')
  list.append(el('h3','Core vocabulary'))
