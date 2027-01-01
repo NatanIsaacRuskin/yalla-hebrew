@@ -1,4 +1,3 @@
-import {masteryLabel} from './mastery.js'
 import {attempt,journey,questsPanel} from './journey.js'
 import {installExtra,extraMenu,extraCard,extraSource} from './extra.js'
 import {enableWords,resolveWord,choiceLookup} from './lookup.js'
@@ -154,11 +153,11 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    if(word){
      content.append(el('h2',word),el('p',[document.documentElement.dataset.reading==='off'?'':t?.t,t?.e,t?.parts,t?.root].filter(Boolean).join(' · ')||c?.en||'No local entry for this form.'))
    }
-   if(t?.level&&t?.pos)content.append(el('small',masteryLabel(state,'extra/'+t.key),'mastery-stage'),extraSource(t,el))
+   if(t?.level&&t?.pos)content.append(extraSource(t,el))
    if(c){
      const title=el('div','','entry')
      title.append(el('h2',c.he),el('span',c.tr,'tr'),el('h3',c.en),el('p',[c.gender.replace(' · feminine form below',''),c.root].filter(Boolean).join(' · ')))
-     title.append(el('small',masteryLabel(state,c.id),'mastery-stage'))
+     title.append(el('small',locked(c)?'Learned':(state.recalls[c.id]||0)+' / 3 recalls','mastery-stage'))
      const example=el('div','','panel')
      example.append(el('h3',c.sentence[0]),el('small',c.sentence[1],'tr'),el('p',c.sentence[2]))
      tokens(example,c)
@@ -228,7 +227,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
  let group
  const ready=g=>g.words.every(c=>c.level<=activeLevel())
  const mastered=c=>state.recalls[c.id]>=3
- const count=g=>g.words.filter(mastered).length
+ const count=g=>g.words.filter(locked).length
  function groups(selected){
    if(typeof selected==='string')return study(sets.find(g=>g.id===selected))
    if(typeof selected!=='number')selected=activeLevel()
@@ -247,7 +246,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    const dailyPool=activeLevel()===1?sets.slice(0,Math.min(18,8+list.filter(g=>g.words.every(locked)).length)).flatMap(s=>s.words):available
    const daily=dailyPool[Math.floor(Date.UTC(day.getFullYear(),day.getMonth(),day.getDate())/86400000)%dailyPool.length]
    page.append(btn('Word of the day   ·   '+daily.he+'   ›',()=>openWord(daily),'daily'),
-     btn('Practice · '+active.title,()=>adaptive(active),'action'),el('p','Try from memory first. Missed words come back with help. Tap any set to study it or choose your own drill.'))
+     btn('Practice · '+active.title,()=>adaptive(active),'action'),el('p','Recall each word three times in a row to learn it. Finish all '+list.length+' sets and '+path[selected-1].lessons.length+' readings in this level. Grammar exercises are optional.'))
    levels(selected,groups)
    list.forEach((g,i)=>{
      const b=btn((i+1)+'.  '+g.title,()=>study(g),'list')
@@ -262,7 +261,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    page.append(btn('← All sets',()=>groups(g.level),'link'),el('p','Tap a word for its meaning. Tap again for forms, examples and your hook.'))
    for(const c of g.words){
      const b=btn('',()=>openWord(c),'study')
-     b.append(el('small',(locked(c)?'Locked  ·  ':'')+(state.recalls[c.id]||0)+'/3 recalls'),el('h2',c.he),el('span',c.tr,'tr'),el('h3',c.en),el('small',[c.gender.replace(' · feminine form below',''),c.root].filter(Boolean).join(' · ')))
+     b.append(el('small',locked(c)?'Learned':(state.recalls[c.id]||0)+'/3 recalls'),el('h2',c.he),el('span',c.tr,'tr'),el('h3',c.en),el('small',[c.gender.replace(' · feminine form below',''),c.root].filter(Boolean).join(' · ')))
      if(hooks[c.key]||c.hook)b.append(el('p',hooks[c.key]||c.hook))
      page.append(b)
    }
@@ -371,6 +370,11 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
  }
  function recordRecall(c,ok){
    attempt(state,'produce',ok,c.level,c.id)
+   trackRecall(c,ok)
+   state.production[c.id]=review(state.production[c.id],ok,Date.now())
+   counters();state.count++;award()
+ }
+ function trackRecall(c,ok){
    state.lastRecall=c.id
    state.recalls[c.id]=ok?Math.min(3,(state.recalls[c.id]||0)+1):0
    if(mastered(c)&&!locked(c)){
@@ -378,8 +382,6 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      for(const id of c.ids)words[id]=progress[id]={...progress[id],lk:true,s:Math.max(3,progress[id]?.s||0)}
      doc.update({words})
    }
-   state.production[c.id]=review(state.production[c.id],ok,Date.now())
-   counters();state.count++;award()
  }
  function adaptive(g){
    state.setId=g.id;save()
@@ -708,11 +710,11 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      screen('The Temple','Your Hebrew journey')
      temple(page,state,cards,locked,sets,course,start)
      const progress=el('div')
-     progress.append(btn('Memory & skill ratings  ›',()=>start('journey'),'action'),questsPanel(state,el))
-     page.querySelector('.temple').after(progress)
+     progress.append(btn('Word review  ›',()=>start('journey'),'action'),questsPanel(state,el))
+     page.querySelector('.goals').after(progress)
    }else if(mode==='more'){
      screen('Profile','Your Hebrew')
-     page.append(releaseInfo(el,btn),btn('My Hebrew · Memory & ratings',()=>start('journey'),'list'))
+     page.append(releaseInfo(el,btn),btn('My Hebrew · Word review',()=>start('journey'),'list'))
      window.yallaProfile?.(page,el,btn)
      page.append(btn('Feed settings',settings,'list'),btn('Saved',()=>start('saved'),'list'))
      const search=el('input')
@@ -788,5 +790,5 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    }else return false
    return true
  }
- return {familiar,focusCard,learningCard,open,reset,attach,lookup,award,afterMatch}
+ return {trackRecall,familiar,focusCard,learningCard,open,reset,attach,lookup,award,afterMatch}
 }

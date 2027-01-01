@@ -1,4 +1,3 @@
-import {peak} from './journey.js'
 const beginnerTier='Missing basics: she, this, days, numbers'
 export const path=[
   {name:"Foundation", topic:"Talk about today",
@@ -25,7 +24,7 @@ export const path=[
    goal:"Switch between everyday slang and formal Hebrew.",
    tiers:["Street talk 1", "Street talk 2", "Talking tools 1: fillers", "Weather, time and less", "Months 1", "Months 2, myself, each other"],
    lessons:["reading-1", "reading-2", "fut2-2", "fut2-5", "fut2-8", "fut2-11", "pual-1", "hofal-1"]},
-].map((step,i)=>({...step,level:i+1,elo:[800,810,825,845,870,900][i]}))
+].map((step,i)=>({...step,level:i+1}))
 export const topics=path.map(s=>s.topic)
 export const tenses=level=>['Present','Past','Future'].slice(0,level)
 const past=new Set('sa-me-akh.happy et-mol.yesterday kvar.already af-e-khad.nobody kha-val-al-ha-zman.amazing kmo.like ba-sof.in kho-desh.month dav-ka.actually sakh-ha-kol.all al-ha-pa-nim.awful she-a-var.last be-ats-mi.by me-u-le.excellent a-rokh.long nu.come'.split(' '))
@@ -155,17 +154,16 @@ function originalSets(cards){
 }
 
 // Permanent recall locks and readings control construction.
-export const requiredSets=5
-export const coreLessons=step=>step.lessons.slice(0,3)
+export const coreLessons=step=>step.lessons
 export function checkpoint(step,state,sets,locked){
  const next=path[step.level]
  const groups=sets.filter(g=>g.level===step.level)
- const done=Math.max(state.previousSets?.[step.level]||0,groups.filter(g=>g.words.every(locked)).length)
- const pending=coreLessons(step).filter(id=>!state.read?.[id])
+ const done=groups.filter(g=>g.words.every(locked)).length
+ const pending=step.lessons.filter(id=>!state.read?.[id])
  const intro=next&&next.level<=3?next.lessons[0]:null
- const ready=!!next&&peak(state)>=next.elo&&done>=requiredSets&&!pending.length
+ const ready=groups.length>0&&done===groups.length&&!pending.length
  const preview=ready&&intro&&!state.read?.[intro]?intro:null
- return {done,pending,preview,passed:ready&&!preview}
+ return {done,pending,preview,intro,groups,passed:ready&&!preview}
 }
 export function curriculum(state,sets,locked){
  for(const step of path){
@@ -175,12 +173,19 @@ export function curriculum(state,sets,locked){
  return path.length
 }
 
-// Capture actual pre-mastery unlocks before replacing the old scoring scale.
+// Only the one-time upgrade reads old scores, to retain already-open levels.
 export function migrateLevels(state,sets,locked){
- if(state.mastery)return
- const thresholds=state.peakElo!=null?[1000,1050,1100,1150,1200,1250]:[0,1000,3000,6000,10000,15000]
+ if(state.tierPath)return
+ const thresholds=state.mastery?[800,810,825,845,870,900]:state.peakElo!=null?[1000,1050,1100,1150,1200,1250]:[0,1000,3000,6000,10000,15000]
  const prior=state.peakElo??state.xp??0
- const eligible=thresholds.filter(n=>n<=prior).length
- const earned=curriculum({...state,peakElo:path.at(-1).elo},sets,locked)
- state.legacyLevel=Math.max(1,state.legacyLevel||1,Math.min(earned,eligible))
+ let level=state.legacyLevel||1
+ while(level<path.length&&prior>=thresholds[level]){
+   const {done,intro}=checkpoint(path[level-1],state,sets,locked)
+   if(Math.max(done,state.previousSets?.[level]||0)<5||
+      path[level-1].lessons.slice(0,3).some(id=>!state.read?.[id])||
+      (intro&&!state.read?.[intro]))break
+   level++
+ }
+ state.legacyLevel=level
+ state.tierPath=true
 }

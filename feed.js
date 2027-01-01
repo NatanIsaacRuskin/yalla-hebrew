@@ -1,4 +1,4 @@
-import {attempt,fit,overall,initElo,protectedScore} from './journey.js'
+import {attempt} from './journey.js'
 import './keyboard.js'
 import {storyDeck} from './stories.js'
 import {gaps} from './listen.js'
@@ -36,7 +36,7 @@ if(!state.previousSets){
  }
 }
 migrateLevels(state,sets,locked)
-initElo(state,cards,locked)
+
 const activeLevel=()=>curriculum(state,sets,locked)
 let short,pools,stage,windowSize
 function updateCourse(){
@@ -83,15 +83,14 @@ save()
 const history=[],types=[]
 let mode,current,combo,queue=[],lastIndex=0
 const today=()=>new Date().toLocaleDateString('en-CA')
-let lastRating=overall(state)
+let lastKnown=cards.filter(locked).length
 function counters(){
  if(state.day!==today()){state.day=today();state.count=0}
  updateCourse()
- const score=overall(state)
- stats.innerHTML=
- '<span>'+state.count+' today</span><b>'+score+' Elo'+(protectedScore(state)?' · Safe':'')+'</b>'
- if(score>lastRating)stats.querySelector('b').classList.add('earned')
- lastRating=score
+ const known=cards.filter(locked).length
+ stats.innerHTML='<span>Level '+stage+'</span><b>'+known+(known===1?' word':' words')+' learned</b>'
+ if(known>lastKnown)stats.querySelector('b').classList.add('earned')
+ lastKnown=known
 }
 const button=(text,cls,fn)=>{
  const b=document.createElement('button')
@@ -103,6 +102,7 @@ const button=(text,cls,fn)=>{
 let turn=0,sessionType
 function schedule(word,right,source,assisted=false){
  if(!assisted)attempt(state,source,right,word.level||stage,word.id)
+ if(source==='produce'&&!assisted)ui.trackRecall(word,right)
  const stats=track(source)
  stats[word.id]=review(stats[word.id],right,Date.now())
  if(mode!=='feed')return
@@ -124,14 +124,14 @@ function schedule(word,right,source,assisted=false){
    return
  }
  const retry=[source==='meaning'?'flip':source,source].find(t=>enabled(t)&&pools[t]?.includes(word))
- if(retry)queue.splice(protectedScore(state)?0:3+Math.floor(Math.random()*4),0,{type:retry,card:word,retry:true})
+ if(retry)queue.splice(3+Math.floor(Math.random()*4),0,{type:retry,card:word,retry:true})
 }
 const nextStory=storyDeck()
 function plan(){
  const previous=types.at(-1)
  const enabled=sessionType?[sessionType]:mix.filter(t=>state.types?state.types.includes(t):!['listen','dictation'].includes(t))
  const slot=turn++%10
- if((slot===2||slot===8&&protectedScore(state))&&!sessionType){
+ if((slot===2||slot===8)&&!sessionType){
    const due=[...weaknesses(),...dueCards()].find(p=>enabled.includes(p.type)&&p.type!==previous&&
      !history.slice(-4).includes(p.card.id)&&!queue.some(q=>q.card===p.card))
    if(due){
@@ -142,13 +142,12 @@ function plan(){
  }
  const scheduled=['hunt','focus',null,'story','grammar',turn%20>10?'roots':'listen','focus','context',null,'focus'][slot]
  const free=enabled.filter(t=>t!=='focus'&&t!=='grammar'&&t!==previous)
- const weighted=free.flatMap(t=>Array(Math.ceil(4*fit(state,t,stage))).fill(t))
- const type=enabled.includes(scheduled)&&previous!==scheduled?scheduled:pick(weighted)||pick(enabled.filter(t=>t!==previous))||enabled[0]
+ const type=enabled.includes(scheduled)&&previous!==scheduled?scheduled:pick(free)||pick(enabled.filter(t=>t!==previous))||enabled[0]
  types.push(type)
  if(types.length>3)types.shift()
  if(type==='story'){
    const target=sessionType?null:currentSet()
-   const card=nextStory(stage,history.slice(-12),ui.familiar,state.storyMemory,target?.words,fit(state,'story',stage))
+   const card=nextStory(stage,history.slice(-12),ui.familiar,state.storyMemory,target?.words,1)
    if(card.id){history.push(card.id);if(history.length>30)history.shift()}
    return {type,card}
  }
@@ -239,12 +238,11 @@ slide.nextElementSibling?.scrollIntoView({behavior:matchMedia('(prefers-reduced-
    state.count++
    if(correct!==null){
      combo=correct?combo+1:0
-     const before=overall(state)
+     const before=lastKnown
      for(const [word,right] of answers){
        schedule(word,right&&!assisted,type,assisted)
      }
-     const delta=Number((overall(state)-before).toFixed(2))
-     const change=assisted?' · With help':delta?' · '+(delta>0?'+':'')+delta+' Elo':''
+     const change=assisted?' · With help':cards.filter(locked).length>before?' · Word learned!':''
      feedback.innerHTML=type==='match'?'<b class="good">'+explain+change+'</b>':(correct?'<b class="good">Correct'+change+(combo>1?' · '+combo+' in a row':'')+'</b>':'<b class="miss">Keep practicing'+change+'</b>')+'<span>'+explain+'</span>'
    }
    counters()
@@ -482,7 +480,7 @@ function dueCards(){
 }
 function weaknesses(){
  const seen=new Set()
- return dueCards().filter(t=>track(t.type)[t.card.id].misses>=(protectedScore(state)?1:2))
+ return dueCards().filter(t=>track(t.type)[t.card.id].misses>=2)
    .sort((a,b)=>track(b.type)[b.card.id].misses-track(a.type)[a.card.id].misses)
    .filter(t=>!seen.has(t.card.id)&&seen.add(t.card.id)).slice(0,5)
 }

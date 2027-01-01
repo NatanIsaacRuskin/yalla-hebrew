@@ -1,76 +1,44 @@
-import {overall,peak,floor,protectedScore} from './journey.js'
 import {stories} from './stories.js'
-import {curriculum,topics,path,checkpoint,requiredSets} from './course.js'
+import {curriculum,topics,path,checkpoint} from './course.js'
 export function temple(page,state,cards,locked,sets,course,start){
  const stages=path.map(s=>s.name)
  const level=curriculum(state,sets,locked)-1
  const step=path[level],next=path[level+1]
- const {done,pending,preview}=checkpoint(step,state,sets,locked)
- const intro=next&&next.level<=3?next.lessons[0]:null
- const total=requiredSets+4+Number(!!intro)
- const earned=next?Number(peak(state)>=next.elo)+Math.min(done,requiredSets)+3-pending.length+Number(!!intro&&!!state.read?.[intro]):total
+ const {done,pending,preview,intro,groups,passed}=checkpoint(step,state,sets,locked)
+ const total=groups.length+step.lessons.length+Number(!!intro)
+ const earned=done+step.lessons.length-pending.length+Number(!!intro&&!!state.read?.[intro])
  const box=document.createElement('div')
  box.className='temple'
- box.innerHTML=construction(level,earned,total)+'<h2>Level '+(level+1)+' · '+stages[level]+' · '+overall(state)+' Elo</h2><p>'+topics[level]+'</p><progress aria-label="Level goals" max="'+total+'" value="'+earned+'"></progress>'
+ box.innerHTML=construction(level,earned,total)+'<h2>Level '+(level+1)+' · '+stages[level]+'</h2><p>'+topics[level]+'</p><progress aria-label="Level goals" max="'+total+'" value="'+earned+'"></progress>'
  const status=document.createElement('p')
- status.textContent='Peak '+peak(state)+' · Floor '+floor(state)
+ const local=groups.flatMap(g=>g.words)
+ status.textContent=local.filter(locked).length+' of '+local.length+' words learned in this level'
  box.append(status)
- if(protectedScore(state)){
-   const note=document.createElement('small')
-   note.textContent='Protected · Misses cost nothing. Review a missed item to recover.'
-   box.append(note)
- }
  page.append(box)
- const skills=document.createElement('div')
- skills.className='goals skills'
- const tracks=[['Recognize',state.reviews],['Extra words',state.extraReviews||{}],['Listening',state.listening||{}],['Stories',state.storyMemory||{}],['Hear & spell',state.dictation],['Recall',state.production],['Use in a sentence',state.sentences]]
- const delayed=Object.values(state.production).filter(r=>r.reps>=2).length
- skills.innerHTML='<b>Memory across days</b><div>'+delayed+(delayed===1?' word':' words')+' recalled again after a day or more</div>'
- for(const [name,history] of tracks){
-   const rows=Object.values(history)
-   const row=document.createElement('div')
-   row.textContent=name+' · '+rows.filter(r=>r.reps>0).length+' / '+rows.length
-   skills.append(row)
+ const goals=document.createElement('section')
+ goals.className='goals'
+ const heading=passed?'Course complete':next?'To unlock Level '+next.level+' · '+next.topic:'Finish the course'
+ goals.innerHTML='<b>'+heading+'</b><div>'+done+' / '+groups.length+' sets · '+(step.lessons.length-pending.length)+' / '+step.lessons.length+' readings'+(intro?(state.read?.[intro]?' · Intro ✓':' · 1 intro'):'')+'</div>'
+ const upcoming=groups.find(g=>!g.words.every(locked))
+ const target=preview||pending[0]
+ const b=document.createElement('button')
+ b.className='action'
+ if(upcoming&&(!target||done/groups.length<=(step.lessons.length-pending.length)/step.lessons.length)){
+   b.textContent='Study · '+upcoming.title
+   b.onclick=()=>start('sets',upcoming.id)
+ }else if(target){
+   b.textContent='Read · '+course.find(l=>l.id===target).title
+   b.onclick=()=>start('grammar',target)
+ }else{
+   b.textContent='Review due words'
+   b.onclick=()=>start('due')
  }
- const hint=document.createElement('small')
- hint.textContent='Last attempt correct / words tried in each skill'
- const review=document.createElement('button')
- review.className='action'
- review.textContent='Review due words'
- review.onclick=()=>start('due')
- skills.append(hint,review)
-
- if(next){
-   const box=document.createElement('div')
-   box.className='goals'
-   box.innerHTML='<b>To unlock Level '+(level+2)+'</b><div>'+Math.min(done,requiredSets)+' / '+requiredSets+' sets locked · '+(3-pending.length)+' / 3 core lessons read</div>'
-   const ratingGoal=document.createElement('div')
-   ratingGoal.textContent=(peak(state)>=next.elo?'✓ ':'')+'Peak Elo '+next.elo+(peak(state)<next.elo?' · ' +Number((next.elo-peak(state)).toFixed(2))+' to go':'')
-   box.append(ratingGoal)
-   const target=preview||pending[0]
-   const b=document.createElement('button')
-   b.className='action'
-   if(target){
-     b.textContent='Read · '+course.find(l=>l.id===target).title
-     b.onclick=()=>start('grammar',target)
-   }else if(done<requiredSets){
-     b.textContent='Continue set practice'
-     b.onclick=()=>start('sets',step.level)
-   }else{
-     b.textContent='Practice in Feed'
-     b.onclick=()=>start('feed')
-   }
-   box.append(b)
-   page.append(box)
- }
- const summary=document.createElement('div')
- summary.className='overview'
- summary.innerHTML='<span>'+cards.filter(locked).length+' / '+cards.length+' locked</span><span>'+Object.values(state.read||{}).filter(Boolean).length+' / 70 read</span><span>'+(state.written||0)+' written</span>'
- page.append(summary)
+ goals.append(b)
+ page.append(goals)
  const title=document.createElement('h3')
  title.textContent='Your path'
  page.append(title)
- page.append(skills)
+
  for(const s of path){
    const unlocked=s.level<=step.level
    const current=s.level===step.level
@@ -85,10 +53,9 @@ export function temple(page,state,cards,locked,sets,course,start){
    const panel=document.createElement('details')
    panel.className='step'+(current?' current':'')
    panel.open=current
-   const label=done?'Reviewed':current?'Current':unlocked?'Unlocked':s.elo+' peak Elo'
+   const label=done?'Reviewed':current?'Current':unlocked?'Unlocked':'Later'
    panel.innerHTML='<summary><b>'+s.level+'</b><span>'+s.topic+'<small>'+s.name+' · '+label+'</small></span></summary><p>'+s.goal+'</p>'
    if(unlocked){
-     const resume=groups.find(g=>g.id===state.setId&&!complete(g))||upcoming
      function link(title,stat,action){
        const b=document.createElement('button')
        b.className='step-link'
@@ -105,21 +72,6 @@ export function temple(page,state,cards,locked,sets,course,start){
      const result=document.createElement('small')
      result.textContent='Stories answered correctly · '+readings.filter(story=>state.stories?.[story.text]).length+' / '+readings.length
      panel.append(result)
-     if(current&&!next){
-       const b=document.createElement('button')
-       b.className='action'
-       if(nextLesson&&read/s.lessons.length<=finished/groups.length){
-         b.textContent='Read · '+course.find(l=>l.id===nextLesson).title
-         b.onclick=()=>start('grammar',nextLesson)
-       }else if(resume){
-         b.textContent='Study · '+resume.title
-         b.onclick=()=>start('sets',resume.id)
-       }else{
-         b.textContent='Practice in Feed'
-         b.onclick=()=>start('feed')
-       }
-       panel.append(b)
-     }
    }else{
      const info=document.createElement('small')
      info.textContent=words.length+' words · '+groups.length+' sets · '+s.lessons.length+' lessons'
@@ -128,14 +80,14 @@ export function temple(page,state,cards,locked,sets,course,start){
    page.append(panel)
  }
  const note=document.createElement('p')
- note.textContent='Elo can rise or fall. Your Temple keeps every level you earn. Reach the peak Elo goal, lock five sets and read three core lessons. Past and future also start with an introductory reading. Exercises are optional.'
+ note.textContent='Recall a core word three times in a row to learn it. Finish every set and reading to move up. Read the introduction before past or future practice. Exercises are optional.'
  page.append(note)
 }
 
 // One stone per learning milestone, with a final capstone for completion.
 export function construction(level,earned,total){
- const stones=level===path.length-1?10:earned
- const description=level===path.length-1?'Beacon lit · Temple complete':earned+' / '+total+' goals · '+(total-earned)+' left'
+ const stones=Math.floor(10*earned/total)
+ const description=level===path.length-1&&earned===total?'Beacon lit · Temple complete':earned+' / '+total+' steps'
  const repeat=(n,draw)=>Array.from({length:n},(_,i)=>draw(i)).join('')
  const pillars=[92,120,200,228].map(x=>`<g transform="translate(${x},0)">
    <path fill="url(#limestone)" d="M0 140L2 82H14L16 140Z"/>
@@ -165,6 +117,6 @@ export function construction(level,earned,total){
  ${repeat(21,i=>`<g transform="translate(${16*i} ${119+i*13%28})"><path d="M0 62V0h16v62" fill="#503d53"/><path stroke="#ffca86" stroke-dasharray="2 4" d="M4 7h9"/></g>`)}
  <path d="M0 151l83 14h154l99-21v60H0z" fill="#202941"/>
  ${layers.map((d,i)=>`<g fill="url(#gold)" stroke="#81452d" stroke-width=".8" opacity="${i<=level?1:.15}">${d}</g>`).join('')}
- ${repeat(level===path.length-1?10:total,i=>`<rect class="${i===stones-1?'last-stone':''}" x="${39+(level===path.length-1?0:(10-total)*13)+i*26}" y="178" rx="1.5" width="24" height="10" fill="${i<stones?'#ffe09c':'#483541'}" stroke="#af714c"/>`)}
+ ${repeat(10,i=>`<rect class="${i===stones-1?'last-stone':''}" x="${39+i*26}" y="178" rx="1.5" width="24" height="10" fill="${i<stones?'#ffe09c':'#483541'}" stroke="#af714c"/>`)}
  </svg><div class="stone-count">${description}</div>`
 }

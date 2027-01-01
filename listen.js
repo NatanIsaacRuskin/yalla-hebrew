@@ -1,4 +1,4 @@
-import {attempt,fit} from './journey.js'
+import {attempt} from './journey.js'
 import {passages} from './context.js'
 import {choose,shuffled,review} from './review.js'
 const cues={
@@ -78,8 +78,7 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
  const memory=speak?(state.speaking??={}):state.listening
  const related=pool.filter(c=>focus.some(w=>c.he.split(/[^א-ת]+/).includes(w.key)))
  const candidates=related.length&&Math.random()<.65?related:pool
- const weighted=candidates.flatMap(c=>Array(Math.ceil(4*fit(state,speak?'speak':'listen',(c.cue||cues[c.id])[0]))).fill(c))
- const clip=choose(weighted,history,{}, {},memory)
+ const clip=choose(candidates,history,{}, {},memory)
  history.push(clip.id)
  if(history.length>tracks.length)history.shift()
  const [,english,question,...choices]=clip.cue||cues[clip.id]

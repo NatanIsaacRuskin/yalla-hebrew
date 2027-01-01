@@ -303,17 +303,9 @@ html[data-theme] header .inspect[aria-pressed=true]{color:var(--paper,#092a24)}
 .quests>div,.memory summary{display:flex;align-items:center;justify-content:space-between;gap:10px;font-variant-numeric:tabular-nums}
 .quests>div{margin:12px 0 0}
 .quests progress{display:block;accent-color:var(--mint);width:100%;height:7px;margin:3px 0}
-.quests b,.memory b,.rating-board b{color:var(--mint)}
+.quests b,.memory b{color:var(--mint)}
 .memory summary{border-bottom:1px solid #85989630;line-height:1.35;padding:5px 0}
 .memory small{display:block;margin:10px auto;line-height:1.5}
-.rating-board{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-#page .rating-board .panel{margin:0;padding:15px;background:linear-gradient(145deg,#1c344b,#142334)}
-.rating-board b{display:block;font-size:29px;font-variant-numeric:tabular-nums;line-height:1.35}
-.rating-board small{font-size:13px}
-#page .rating-board .panel:first-child,#page .rating-board .panel:nth-child(5){border-left:3px solid #52bd99}
-#page .rating-board .panel:nth-child(2),#page .rating-board .panel:nth-child(3){border-left:3px solid #9789d6}
-#page .rating-board .panel:nth-child(4),#page .rating-board .panel:nth-child(6){border-left:3px solid #dc9853}
-[data-theme=light] #page .rating-board .panel{background:#fff}
 .role-select{flex:1;min-width:0;max-width:70%;color:inherit;font:600 16px system-ui;border-radius:13px;background:transparent;border:1px solid #7f9aa766;padding:9px}
 .mission{display:block;line-height:1.45;margin:3px 4px 8px}
 #stream .story:not(.root-game) .passage{line-height:1.58;text-wrap:pretty}
@@ -351,6 +343,5 @@ html[data-theme] header .inspect[aria-pressed=true]{color:var(--paper,#092a24)}
 .memory details[open] summary:after{transform:rotate(90deg)}
 .memory summary span{flex:1}
 .memory .word-link{font-size:15px}
-.stage-row{display:flex;justify-content:space-between;padding:.45rem 0;border-bottom:1px solid var(--line)}
 .mastery-stage{display:block;margin-top:.4rem;font-size:.85rem}
 @media(max-width:390px){#stats{font-size:12px;gap:6px}}
