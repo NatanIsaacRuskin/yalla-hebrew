@@ -1,3 +1,4 @@
+import {credit,languageGoals} from './course.js'
 import {closestTexts} from './practice-pool.js'
 import {timings} from './timings.js'
 import {attempt} from './journey.js'
@@ -96,7 +97,10 @@ export function stopAudio(){playing?.pause();playing=null}
 export function listening({speak=false,focus=[],level,state,award,slide,hero,prompt,controls,el,btn,tokens}){
  state.listening??={}
  const eligible=tracks.filter(c=>(c.cue||cues[c.id])[0]<=level)
- const available=focus.known?closestTexts(eligible,c=>c.he,focus.known):eligible
+ const goal=languageGoals(state,level).find(g=>g.type===(speak?'speak':'listen'))
+ const remaining=eligible.filter(c=>!goal.ids.includes(c.id))
+ const source=!goal.complete&&remaining.length?remaining:eligible
+ const available=focus.known?closestTexts(source,c=>c.he,focus.known):source
  const fresh=available.filter(c=>!history.slice(1-available.length).includes(c.id))
  const pool=fresh.length?fresh:available
  const memory=speak?(state.speaking??={}):state.listening
@@ -122,12 +126,13 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
        right=right&&!slide.captionUsed
        attempt(state,'speak',right,(clip.cue||cues[clip.id])[0],clip.id)
        memory[clip.id]=review(memory[clip.id],right,Date.now())
+       const progress=right&&credit(state,level,'speak',clip.id)
        slide.leave();award()
-       row.replaceWith(el('b',right?'✓ Correct':'Repeat with the speaker, then swipe'))
+       row.replaceWith(el('b',right?(progress||'✓ Correct'):'Repeat with the speaker, then swipe'))
      }
      row.append(btn('Practice again',()=>answer(false)),btn('I said it',()=>answer(true),'action'))
-     const credit=clip.audio?el('small','Yalla · synthetic voice'):Object.assign(el('a','fekundulo · Tatoeba · CC BY-NC 4.0','link'),{href:'audio/credits.html',target:'_blank',rel:'noopener'})
-     controls.append(text,el('small','Did you express the same idea? Other wording can work.'),row,credit)
+     const attribution=clip.audio?el('small','Yalla · synthetic voice'):Object.assign(el('a','fekundulo · Tatoeba · CC BY-NC 4.0','link'),{href:'audio/credits.html',target:'_blank',rel:'noopener'})
+     controls.append(text,el('small','Did you express the same idea? Other wording can work.'),row,attribution)
      return
    }
    function reveal(right,assisted=false){
@@ -135,6 +140,7 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
      const success=right&&!assisted
      if(!assisted)attempt(state,'listen',success,(clip.cue||cues[clip.id])[0],clip.id,Date.now(),reps+1)
      state.listening[clip.id]=review(state.listening[clip.id],success,Date.now())
+     const progress=success&&credit(state,level,'listen',clip.id)
      slide.leave();award()
      const text=el('div',clip.he,'passage')
      text.lang='he';text.dir='rtl'
@@ -148,7 +154,7 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
        meaning.hidden=!meaning.hidden
        toggle.textContent=meaning.hidden?'Show English':'Hide English'
      },'link')
-     const result=success?'✓ Correct':right?'With help · Try again soon':'Answer · '+choices[0]
+     const result=success?('✓ Correct'+(progress?' · '+progress:'')):right?'With help · Try again soon':'Answer · '+choices[0]
      controls.replaceChildren(el('b',result,success?'good':'miss'),text,toggle,meaning,
        clip.audio?el('small','Yalla · synthetic voice'):source)
      label.textContent='Replay and say it back'
@@ -172,29 +178,59 @@ export function soundControls({slide,src,el,btn,ended,text}){
  let url
  const prepare=()=>{
    if(url)return
-   normal.disabled=slow.disabled=true
+   normal.disabled=true
    fetch(src).then(r=>{if(!r.ok)throw Error();return r.blob()}).then(blob=>{
      if(!slide.isConnected)return
      url=URL.createObjectURL(new Blob([blob],{type:'audio/mpeg'}))
      player.src=url
-   }).catch(()=>{status.textContent='Audio unavailable. Try again online.'}).finally(()=>{normal.disabled=slow.disabled=false})
+   }).catch(()=>{status.textContent='Audio unavailable. Tap to retry.'}).finally(()=>{normal.disabled=false})
  }
  slide.activate=prepare
  slide.dispose=()=>{stopHighlight();player.pause();if(url)URL.revokeObjectURL(url)}
- const play=async speed=>{
-   stopAudio()
+ const box=el('div','','audio-controls')
+ const status=el('small','Listen once before you answer.')
+ const speed=el('input'),seek=el('input')
+ speed.type=seek.type='range'
+ Object.assign(speed,{min:'0.5',max:'1.5',step:'0.05',value:localStorage.getItem('yalla-speed')||'1'})
+ Object.assign(seek,{min:'0',max:'0',step:'0.01',value:'0',disabled:true})
+ speed.setAttribute('aria-label','Playback speed')
+ seek.setAttribute('aria-label','Playback position')
+ const rate=el('span'),clock=el('span')
+ const setSpeed=()=>{
+   player.defaultPlaybackRate=player.playbackRate=Number(speed.value)
+   rate.textContent=speed.value+'×'
+ }
+ speed.oninput=()=>{setSpeed();localStorage.setItem('yalla-speed',speed.value)}
+ setSpeed()
+ let heard=false
+ const normal=btn('▶  Listen',async()=>{
+   if(!url){prepare();return}
+   if(playing!==player)stopAudio()
    playing=player
    player.currentTime=0
-   player.playbackRate=speed
+   setSpeed()
    try{await player.play()}catch{if(playing===player)status.textContent='Couldn’t play audio. Tap to retry.'}
+ },'action')
+ const time=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
+ function update(){
+   const duration=Number.isFinite(player.duration)?player.duration:0
+   seek.max=duration
+   seek.disabled=!duration||(!heard&&!!ended)
+   seek.value=player.currentTime
+   clock.textContent=time(player.currentTime)+' / '+time(duration)
  }
- const status=el('small','Listen once before you answer.')
- const normal=btn('▶  Listen',()=>play(1),'action')
- const slow=btn('▶  0.75×',()=>play(.75),'tile')
- const row=el('div','','row')
- row.append(normal,slow)
- const box=el('div','','audio-controls')
- box.append(row,status)
+ player.ontimeupdate=player.onloadedmetadata=update
+ seek.oninput=()=>{
+   if(playing!==player)stopAudio()
+   playing=player
+   player.currentTime=Number(seek.value)
+   player.play().catch(()=>{status.textContent='Tap Replay to restart.'})
+ }
+ update()
+ const row=el('div','','row audio-speed'),timeline=el('div','','audio-time')
+ row.append(normal,speed,rate)
+ timeline.append(seek,clock)
+ box.append(row,timeline,status)
  let frame,active
  const captions=el('div','','follow-speech')
  captions.dir='rtl';captions.lang='he';captions.hidden=true
@@ -233,7 +269,7 @@ export function soundControls({slide,src,el,btn,ended,text}){
  player.onended=()=>{
    stopHighlight()
    status.textContent='Replay as often as you like.'
-   ended?.()
+   if(!heard){heard=true;update();ended?.()}
  }
  return box
 }

@@ -7,7 +7,7 @@ import {gaps,stopAudio} from './listen.js'
 import {families} from './families.js'
 import {skillStore,followUp,rankContext} from './skills.js'
 import {passages,contexts} from './context.js'
-import {prepare,priorSets,wordSets,curriculum,tenses,migrateLevels,upgradeOrder} from './course.js'
+import {languageGoals,migrateApplied,prepare,priorSets,wordSets,curriculum,tenses,migrateLevels,upgradeOrder} from './course.js'
 import {review,pick,shuffled,choose} from './review.js'
 const stream=document.querySelector('#stream')
 const stats=document.querySelector('#stats')
@@ -40,6 +40,7 @@ if(!state.previousSets){
 }
 upgradeOrder(state,cards,sets,locked)
 migrateLevels(state,sets,locked)
+migrateApplied(state,sets,locked)
 
 const activeLevel=()=>curriculum(state,sets,locked)
 let short,pools,reviewPools,stage,windowSize
@@ -126,7 +127,7 @@ const audioTypes=new Set(['listen','dictation','speak'])
 let quiet=sessionStorage.getItem('yalla-quiet')==='1'
 function enabledTypes(){
  if(sessionType)return [sessionType]
- const selected=mix.filter(t=>state.types?state.types.includes(t):!audioTypes.has(t))
+ const selected=mix.filter(t=>state.types?state.types.includes(t):t!=='dictation')
  const allowed=quiet?selected.filter(t=>!audioTypes.has(t)):selected
  // Audio-only settings stay saved while a temporary silent mix is in use.
  return allowed.length?allowed:['meaning','context','focus','story','produce','flip']
@@ -193,7 +194,10 @@ function plan(){
      return due
    }
  }
- const scheduled=['context','focus',null,'story','grammar',turn%20>10?'roots':'listen','focus','context',null,'focus'][slot]
+ // Rotate unfinished skills into one free slot per ten. Audio always waits for a tap.
+ const skills=languageGoals(state,stage).filter(g=>!g.complete&&enabled.includes(g.type))
+ const application=skills.length?skills[Math.floor((turn-1)/10)%skills.length].type:null
+ const scheduled=slot===5&&application?application:['context','focus',null,'story','grammar',turn%20>10?'roots':'listen','focus','context',null,'focus'][slot]
  const free=enabled.filter(t=>t!=='focus'&&t!=='grammar'&&t!==previous)
  const type=enabled.includes(scheduled)&&previous!==scheduled?scheduled:pick(free)||pick(enabled.filter(t=>t!==previous))||enabled[0]
  types.push(type)

@@ -32,10 +32,10 @@ export function nextTask(step,state,sets,locked){
 export function temple(page,state,cards,locked,sets,course,start){
  const level=curriculum(state,sets,locked)-1
  const step=path[level],next=path[level+1]
- const {done,pending,preview,intro,groups,passed}=checkpoint(step,state,sets,locked)
- const total=groups.length+step.lessons.length+Number(!!intro)
+ const {done,pending,preview,intro,groups,passed,goals:skills,skill}=checkpoint(step,state,sets,locked)
+ const total=skills.length+groups.length+step.lessons.length+Number(!!intro)
  const read=step.lessons.length-pending.length
- const earned=done+read+Number(!!intro&&!!state.read?.[intro])
+ const earned=(passed?skills.length:skills.filter(g=>g.complete).length)+done+read+Number(!!intro&&!!state.read?.[intro])
  const lesson=id=>course.find(l=>l.id===id).title
  const local=groups.flatMap(g=>g.words)
  const box=node('section','','temple')
@@ -50,17 +50,19 @@ export function temple(page,state,cards,locked,sets,course,start){
 
  const goals=node('section','','goals next-goal')
  const {group,target,study}=nextTask(step,state,sets,locked)
- const nextLabel=passed?'Course complete':study?'Set '+(groups.indexOf(group)+1)+' of '+groups.length:preview?'Final reading':'Reading '+(step.lessons.indexOf(target)+1)+' of '+step.lessons.length
+ const nextLabel=passed?'Course complete':skill?'Up next · Apply your Hebrew':study?'Set '+(groups.indexOf(group)+1)+' of '+groups.length:preview?'Final reading':'Reading '+(step.lessons.indexOf(target)+1)+' of '+step.lessons.length
  goals.append(node('small',(passed?'': 'Up next · ')+nextLabel,'road-label'))
  if(passed){
    goals.append(node('h3','Keep your Hebrew fresh'),button('Review due words',()=>start('due'),'action'))
+ }else if(skill){
+   goals.append(node('h3',skill.title),node('p',skill.tip),button('Practice now →',()=>start('feed',skill.type),'action'))
  }else if(study){
    const remaining=group.words.filter(c=>!locked(c)).length
    goals.append(node('h3',group.title),
      node('p',remaining+(remaining===1?' word left':' words left')+' · Recall each in Hebrew three times in a row without hints.'),
      button('Study this set →',()=>start('sets',group.id),'action'))
  }else{
-   goals.append(node('h3',lesson(target)),node('p',preview?'Read this introduction to unlock Level '+next.level+'.':'Mark the lesson read at the bottom. Practice questions are optional.'),
+   goals.append(node('h3',lesson(target)),node('p',preview?'Read this introduction before Level '+next.level+'.':'Mark the lesson read at the bottom. Practice questions are optional.'),
      button('Open reading →',()=>start('grammar',target),'action'))
  }
  page.append(goals)
@@ -75,12 +77,13 @@ export function temple(page,state,cards,locked,sets,course,start){
  }
  task(done+' / '+groups.length+' sets completed',!group,()=>start('sets',step.level))
  task(read+' / '+step.lessons.length+' grammar readings',!pending.length,()=>start('grammar',step.level))
+ if(!passed)for(const g of skills)task(g.count+' / '+g.total+' · '+g.title,g.complete,()=>start('feed',g.type))
  if(intro){
    const finished=state.read?.[intro]
    task(lesson(intro)+(finished?' · Read':preview?' · Ready':' · After sets and readings'),finished,
      preview||finished?()=>start('grammar',intro):null)
  }
- checks.append(node('small','Finish every set and reading. Quizzes, writing and daily quests are optional.'))
+ checks.append(node('small','Use different clips without captions. Speak back is self-graded. Write with different verbs without hints. Daily review and grammar quizzes are optional.'))
  page.append(checks)
  const route=node('section','','road')
  route.append(node('h3','Your learning path'))
@@ -102,7 +105,7 @@ export function temple(page,state,cards,locked,sets,course,start){
      }
      link('Word sets',check.done+' / '+check.groups.length,()=>start('sets',s.level))
      link('Grammar',s.lessons.length-check.pending.length+' / '+s.lessons.length+' read',()=>start('grammar',s.level))
-     link('Writing','Optional',()=>start('write',s.level))
+     if(current&&!passed)for(const g of skills)link(g.title,g.count+' / '+g.total,()=>start('feed',g.type))
    }else{
      panel.append(node('p','Opens after Level '+(s.level-1)+' · '+check.groups.flatMap(g=>g.words).length+' words in '+check.groups.length+' sets'))
    }

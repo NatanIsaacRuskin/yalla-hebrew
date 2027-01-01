@@ -1,5 +1,5 @@
 import {attempt} from './journey.js'
-import {tenses} from './course.js'
+import {credit,tenses} from './course.js'
 import {pick,shuffled} from './review.js'
 export function tutorMessage(e){
  if(e.status===0)return 'Open Profile → Connect backup & AI and enter your pairing code on this device.'
@@ -81,7 +81,7 @@ export function writing({page,state,save,award,detail,cards,tokens,btn,el,known,
  page.classList.add('writer')
  const available=patterns.map(([key,...parts])=>[cards.find(c=>c.key===key),...parts]).filter(x=>x[0]?.forms&&x[0].level<=level)
  const familiar=known?available.filter(([c])=>known(c)):[]
- const pool=familiar.length?familiar:available
+ const pool=familiar.length>=3?familiar:available
  let bag=[]
  function add(){
    if(!bag.length)bag=shuffled(pool.flatMap(p=>[...active].map(t=>[p,names.indexOf(t)])))
@@ -112,9 +112,10 @@ export function writing({page,state,save,award,detail,cards,tokens,btn,el,known,
        }catch(e){judged=false;note=tutorMessage(e)+' Compare with the example. Other wording may also work.'}
      }
      if(!card.isConnected)return
+     const progress=judged&&correct&&!helped&&credit(state,level,'write',c.id)
      if(judged&&!helped){attempt(state,'write',correct,level,c.id);save()}
      if(correct){state.writingLevels??={};state.writingLevels[level]=(state.writingLevels[level]||0)+1;state.written=(state.written||0)+1;award()}
-     result.replaceChildren(el('b',correct?'Correct':'Model answer'),el('h3',model),el('p',note))
+     result.replaceChildren(el('b',correct?('Correct'+(progress?' · '+progress:'')):'Model answer'),el('h3',model),el('p',note))
      tokens(result,c)
      check.remove()
      ask(result,english+' / '+model+' / '+answer)

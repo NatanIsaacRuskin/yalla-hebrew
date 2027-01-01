@@ -1,3 +1,4 @@
+import {contextReadings} from './context.js'
 import {memoryStage,skillSummary} from './skills.js'
 import {studied} from './practice-pool.js'
 import {attempt,journey,questsPanel} from './journey.js'
@@ -89,10 +90,12 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
  const originals=new WeakMap()
  const vowels=/[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/u
  const plain=s=>s.replace(/[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/gu,'')
+ const readingForms=new Map(contextReadings.map(w=>[plain(w),w]))
  function markWord(word){
    if(vowels.test(word))return word
-   const candidate=resolveWord(word,index,dictionary,glossary).word?.p||pointed.get(word)
-   return candidate&&plain(candidate)===word?candidate:word
+   const entry=resolveWord(word,index,dictionary,glossary).word
+   return [entry?.p,pointed.get(word),dictionary[word]?.p,readingForms.get(word)]
+     .find(v=>v&&vowels.test(v)&&plain(v)===word)||word
  }
  function renderReadingText(root){
    if(!root.isConnected)return
@@ -188,6 +191,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      refresh()
      content.append(toggle)
    }
+   if(["niqqud","always"].includes(document.documentElement.dataset.reading))face.textContent=markWord(word)
    sheet.hidden=false;sheet.scrollTop=0
  }
  function detail(c,word='',t=null,context,expanded=false){
@@ -285,12 +289,13 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
  const count=g=>g.words.filter(locked).length
  function learn(){
    const step=path[activeLevel()-1]
-   const {done,read,groups:list,group,target,study:words,passed}=nextTask(step,state,sets,locked)
+   const {done,read,groups:list,group,target,study:words,passed,skill,goals:skills}=nextTask(step,state,sets,locked)
    screen('Learn','Level '+step.level+' · '+step.topic)
    const hub=el('section','','learn-hub')
    const next=el('section','','goals next-goal')
-   next.append(el('small',passed?'Course complete':words?'Up next · Set '+(list.indexOf(group)+1):'Up next · Grammar','road-label'))
+   next.append(el('small',passed?'Course complete':skill?'Up next · Apply your Hebrew':words?'Up next · Set '+(list.indexOf(group)+1):'Up next · Grammar','road-label'))
    if(passed)next.append(btn('Review due words',()=>start('due'),'action'))
+   else if(skill)next.append(el('h3',skill.title),el('p',skill.tip),btn('Practice now →',()=>start('feed',skill.type),'action'))
    else if(words){
      const remaining=group.words.length-count(group)
      const fresh=group.words.filter(c=>!known(c)&&!state.production[c.id])
@@ -307,8 +312,12 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    hub.append(el('h3','Your course'))
    row('Word sets',done+' / '+list.length,()=>groups(step.level))
    row('Grammar',read+' / '+step.lessons.length,()=>grammar(step.level))
+   if(!passed)row('Listening, speaking & writing',skills.filter(g=>g.complete).length+' / 3',()=>start('temple'))
    const due=dueCards().length
-   if(due)row('Daily review',due+' due',()=>start('due'))
+   if(due){
+     row('Daily review',due+' due',()=>start('due'))
+     hub.append(el('small','Optional catch-up. The Feed also mixes in due practice.','review-empty'))
+   }
    else hub.append(el('small','Daily review · Nothing due right now','review-empty'))
    const tools=el('details','','learn-more')
    tools.append(el('summary','Word of the day & roots'))
@@ -424,7 +433,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    renderReading()
    page.append(el('h3','Transliteration'),readings,el('p','Tap ? once for niqqud, twice for transliteration and again for plain Hebrew. Each new card starts with your saved setting. Tap a Hebrew word for its meaning, then tap again for forms and Ask AI. Hold a Hebrew answer choice to look it up.'),el('h3','Question types'))
    const choices=[...new Set(mix)]
-   const active=new Set(state.types||choices.filter(t=>!['listen','dictation','speak'].includes(t)))
+   const active=new Set(state.types||choices.filter(t=>t!=='dictation'))
    function redraw(){
      list.replaceChildren()
      choices.forEach(t=>{
@@ -560,7 +569,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
        award()
        if(!item.audio)return
        const sound=soundControls({slide,text:item.text,src:item.audio,el,btn})
-       sound.querySelector('small').remove()
+       sound.querySelector('small').textContent=''
        prompt.append(sound)
        slide.activate()
      }})

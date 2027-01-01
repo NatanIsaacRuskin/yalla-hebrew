@@ -166,7 +166,39 @@ function originalSets(cards){
  return sets
 }
 
-// Permanent recall locks and readings control construction.
+const goals=[
+ ['listen',5,'Understand different clips','Listen without captions and answer correctly.'],
+ ['speak',3,'Speak back','Say the Hebrew before playing the clip. Compare and self-check.'],
+ ['write',3,'Write sentences','Translate correctly with three different verbs without a hint.']
+]
+export function languageGoals(state,level){
+ return goals.map(([type,total,title,tip])=>{
+   const ids=state.applied?.[level]?.[type]||[]
+   const count=Math.min(total,ids.length)
+   return {type,total,title,tip,count,complete:count===total,ids}
+ })
+}
+export function credit(state,level,type,id){
+ const goal=languageGoals(state,level).find(g=>g.type===type)
+ if(!goal||goal.complete||goal.ids.includes(id))return ''
+ const levels=state.applied??={}
+ const row=levels[level]??={}
+ row[type]=[...goal.ids,id]
+ return 'Level '+level+' · '+(goal.count+1)+' / '+goal.total
+}
+// Preserve levels already earned under the readings-and-sets rules.
+export function migrateApplied(state,sets,locked){
+ if(state.applied)return
+ for(const step of path){
+   if(step.level<state.legacyLevel)continue
+   const check=checkpoint(step,state,sets,locked)
+   if(!check.ready||check.preview)break
+   if(step.level===path.length)state.finishedBeforeSkills=true
+   else state.legacyLevel=step.level+1
+ }
+ state.applied={}
+}
+
 export const coreLessons=step=>step.lessons
 export function checkpoint(step,state,sets,locked){
  const next=path[step.level]
@@ -176,7 +208,10 @@ export function checkpoint(step,state,sets,locked){
  const intro=next&&next.level<=3?next.lessons[0]:null
  const ready=groups.length>0&&done===groups.length&&!pending.length
  const preview=ready&&intro&&!state.read?.[intro]?intro:null
- return {done,pending,preview,intro,groups,passed:ready&&!preview}
+ const goals=languageGoals(state,step.level)
+ const missing=goals.find(g=>!g.complete)
+ const passed=ready&&!preview&&(!missing||state.finishedBeforeSkills)
+ return {done,pending,preview,intro,groups,ready,goals,skill:ready&&!preview&&!passed?missing:null,passed}
 }
 export function curriculum(state,sets,locked){
  for(const step of path){

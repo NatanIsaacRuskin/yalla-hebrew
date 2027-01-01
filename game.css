@@ -483,3 +483,7 @@ header:has(.quiet-mode:not([hidden])) #stats{gap:6px;white-space:nowrap}
 #stream .photo-frame button.photo-tag:before{content:'';position:absolute;bottom:-5px;left:50%;border:5px solid transparent;border-top-color:#101722ed;border-bottom:0;transform:translateX(-50%)}
 #stream .photo-tag[data-sound]::after{font-size:11px}
 @media(max-height:620px){.photo-head{width:94%}.photo-caption{min-height:28px;font-size:18px}.photo-head b{display:none}}
+.audio-controls .audio-speed,.audio-controls .audio-time{display:flex;align-items:center;gap:10px;font:600 13px system-ui;font-variant-numeric:tabular-nums;white-space:nowrap;direction:ltr}
+.audio-controls .audio-speed .action{flex:0 0 39%;font-size:15px}
+.audio-controls .audio-speed input,.audio-controls .audio-time input{min-width:0;width:0;flex:1;height:30px;margin:0;padding:0;accent-color:var(--mint)}
+.audio-controls .audio-speed span{min-width:42px}
