@@ -487,3 +487,5 @@ header:has(.quiet-mode:not([hidden])) #stats{gap:6px;white-space:nowrap}
 .audio-controls .audio-speed .action{flex:0 0 39%;font-size:15px}
 .audio-controls .audio-speed input,.audio-controls .audio-time input{min-width:0;width:0;flex:1;height:30px;margin:0;padding:0;accent-color:var(--mint)}
 .audio-controls .audio-speed span{min-width:42px}
+#sheet .panel .word-link{display:block;width:100%;text-align:start;padding:11px 0;border-top:1px solid #8999ad44;color:var(--mint);font-size:17px}
+#sheet .root-links summary{font-weight:650;cursor:pointer}

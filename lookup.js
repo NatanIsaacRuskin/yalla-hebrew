@@ -35,6 +35,13 @@ export function enableWords(roots,lookup){
 }
 
 const extra={
+ המפתחות:{base:'מפתח',p:'הַמַּפְתְּחוֹת',e:'the keys',t:'ha-maf-te-KHOT',parts:'הַ (the) + מַפְתְּחוֹת (keys) · masculine plural with an ־וֹת ending'},
+ מפתחות:{base:'מפתח',p:'מַפְתְּחוֹת',e:'keys',t:'maf-te-KHOT',parts:'Masculine plural · singular מַפְתֵּחַ (key)'},
+ השולחן:{base:'שלחן',p:'הַשּׁוּלְחָן',e:'the table',t:'ha-shul-KHAN',parts:'הַ (the) + שׁוּלְחָן (table)'},
+ שולחן:{base:'שלחן',p:'שׁוּלְחָן',e:'table',t:'shul-KHAN'},
+ בסלון:{base:'סלון',p:'בַּסָּלוֹן',e:'in the living room',t:'ba-sa-LON',parts:'בַּ (in the) + סָלוֹן (living room)'},
+ מצביעה:{p:'מַצְבִּיעָה',e:'points',t:'mats-bi-A',parts:"Feminine singular · Hif'il · לְהַצְבִּיעַ (to point or vote)",root:'צ-ב-ע · point with a finger',related:[['אֶצְבַּע','finger'],['הַצְבָּעָה','vote'],['מַצְבִּיעַ','points (m)']]},
+
  ביפו:{p:'בְּיָפוֹ',e:'in Jaffa',t:'be-ya-FO',parts:'ב־ (in) + יפו (Jaffa)'},
  יפו:{p:'יָפוֹ',e:'Jaffa',t:'ya-FO'},
  הבית:{p:'הַבַּיִת',e:'the house, the home',t:'ha-BA-yit',parts:'ה־ (the) + בית (house)',base:'בית'},

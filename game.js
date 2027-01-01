@@ -166,8 +166,8 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    const relative=relatives.get(word)
    const {card:c,word:entry}=known?{card:known,word:t}:relative?{card:index.get(key)?.he===word?index.get(key):null,word:{e:relative.en,t:relative.tr,parts:relative.kind,root:relative.family.base.root}}:resolveWord(key,index,dictionary,glossary,t)
    const expand=()=>detail(c,word,entry,context,true)
-   if(preview===word)return expand()
-   preview=word
+   if(preview===key)return expand()
+   preview=key
    sheet.classList.add('quick')
    const summary=btn('',expand,'lookup-summary')
    const face=el('b',word)
@@ -175,7 +175,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    summary.append(face,el('span',entry?.e||c?.en||'No local translation'))
    const extra=[document.documentElement.dataset.reading==='off'?'':entry?.t||sounds.get(key)||c?.tr,entry?.root||c?.root].filter(Boolean)
    if(extra.length)summary.append(el('small',extra.join(' · ')))
-   summary.append(el('strong',c?.table?'Full card & forms  ›':'Word details  ›'))
+   summary.append(el('strong',c?'Full card & forms  ›':'Word details  ›'))
    content.replaceChildren(summary)
    const meaning=entry?.e||c?.en
    if((context?.story||context?.song)&&meaning){
@@ -200,6 +200,11 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    content.replaceChildren()
    if(word){
      content.append(el('h2',word),el('p',[document.documentElement.dataset.reading==='off'?'':t?.t,t?.e,t?.parts,t?.root].filter(Boolean).join(' · ')||c?.en||'No local entry for this form.'))
+   }
+   if(t?.related){
+     const related=el('div','','panel')
+     for(const [he,en] of t.related)related.append(btn(he+' · '+en,()=>lookup(he,context,{e:en,root:t.root}),'word-link'))
+     content.append(related)
    }
    if(t?.level&&t?.pos)content.append(extraSource(t,el))
    if(c){
@@ -237,15 +242,34 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
        store.textContent='Saved ✓'
      })
      hook.oninput=()=>store.textContent='Save hook'
-     const family=trees.find(f=>f.base===c)
-     if(family){
-       const panel=el('details','','panel')
-       panel.append(el('summary','Explore root · '+c.root),el('p',family.note))
-       for(const n of family.nodes)panel.append(el('h3',n.he+' · '+n.en),el('small',n.kind),el('div',n.tr,'tr'),el('p',n.line),el('small',n.translation))
+     if(c.binyan)title.append(el('b','Verb family · '+c.binyan,'label'))
+     if(c.key==='מפתח')title.append(el('p','מַפְתֵּחַ (key) · מַפְתְּחוֹת (keys) · masculine'))
+     const root=c.root?.match(/^[א-ת](?:-[א-ת]){2,3}/)?.[0]
+     const connected=cards.filter(other=>root&&other!==c&&other.root?.split(' ')[0]===root)
+     const family=trees.find(f=>f.base===c||connected.includes(f.base))
+     if(family||connected.length){
+       const panel=el('details','','panel root-links')
+       panel.open=expanded
+       panel.append(el('summary','Explore root · '+c.root))
+       if(family)panel.append(el('p',family.note))
+       const seen=new Set([clean(c.he)])
+       for(const other of connected){
+         if(seen.has(clean(other.he)))continue
+         seen.add(clean(other.he))
+         panel.append(btn(other.he+' · '+other.en+(other.binyan?' · '+other.binyan:''),()=>detail(other,'',null,context,true),'word-link'))
+       }
+       for(const n of family?.nodes||[]){
+         if(seen.has(clean(n.he)))continue
+         panel.append(btn(n.he+' · '+n.en+' · '+n.kind,()=>detail(null,n.he,{e:n.en,t:n.tr,parts:n.kind,root:c.root,example:n},context,true),'word-link'))
+       }
        title.append(panel)
      }
      if(c.level>activeLevel())title.append(el('small','Reference · Practice starts at Temple level '+c.level))
      content.append(title,forms,example,el('h4','Memory hook'),hook,store)
+   }
+   if(t?.example){
+     const n=t.example
+     content.append(el('h3',n.line),el('p',n.translation),btn('← '+n.family.base.he+' · '+n.family.base.en,()=>detail(n.family.base,'',null,context,true),'link'))
    }
    const info=[word,t?.e,c?.he,c?.en,c?.root,context?.sentence?.[0],context?.title].filter(Boolean).join(' • ')
    content.prepend(btn('Ask why',()=>ask(content,info,true),'link'))

@@ -28,7 +28,7 @@ export function exercise({type,slide,hero,prompt,controls,el,btn,item,c,detail,g
  const input=el('input')
  input.dir='rtl';input.lang='he';input.placeholder='…';input.autocomplete='off';input.spellcheck=false
  hero.append(el('div',audio?'Listen & fill':'Use it again','label'),prompt)
- const hint=el('small',audio?'Write the missing word you hear.':'Supply the missing Hebrew word.')
+ const hint=el('small',audio?'Write the missing word you hear.':'Type the word or say it and tap Reveal.')
  let assisted=false,finished=false
  const result=el('div','','exercise-result')
  function finish(){
@@ -37,14 +37,29 @@ export function exercise({type,slide,hero,prompt,controls,el,btn,item,c,detail,g
    finished=true
    const right=consonants(guess)===consonants(item.target)
    assisted ||= !!slide.captionUsed
-   grade(right,assisted)
+   if(right)grade(true,assisted)
    text.textContent=line.replace('___',item.target)
-   const label=right?(assisted?'✓ Correct with help':'✓ Correct'):'Target wording'
-   controls.replaceChildren(el('b',label,right?'good':'miss'),item.human?el('b',item.target+' · '+item.meaning,'answer-key'):btn(item.target+' · '+item.meaning,()=>detail(c),'answer-key'))
-   if(!right&&guess)controls.append(el('small','You wrote '+guess))
+   const label=right?(assisted?'✓ Correct with help':'✓ Correct'):guess?'Check your spelling':'Compare your answer'
+   controls.replaceChildren(el('b',label,right?'good':''),item.human?el('b',item.target+' · '+item.meaning,'answer-key'):btn(item.target+' · '+item.meaning,()=>detail(c),'answer-key'))
+   if(!right){
+     if(guess)controls.append(el('small','You wrote '+guess))
+     const choices=el('div','','row self-check')
+     let graded=false
+     function decide(knew){
+       if(graded)return
+       graded=true
+       const result=controls.firstChild
+       result.textContent=knew?(assisted?'✓ Knew it with help':'✓ Knew it'):'Review again soon'
+       result.className=knew?'good':'miss'
+       choices.remove()
+       grade(knew,assisted)
+     }
+     choices.append(btn('Missed it',()=>decide(false),'tile'),btn('I knew it',()=>decide(true),'action'))
+     controls.append(choices)
+   }
    controls.append(el('div',audio?item.translation:gloss),item.human?Object.assign(el('a','fekundulo · Tatoeba · CC BY-NC 4.0','link'),{href:'audio/credits.html',target:'_blank'}):el('small',c.he+' · '+c.root))
  }
- const check=btn('Check',()=>{if(input.value.trim())finish();else input.focus()},'action')
+ const check=btn('Check',finish,'action')
  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)check.click()}
  const actions=el('div','','row')
  actions.append(btn('Reveal',finish),check)
