@@ -5,7 +5,7 @@ import {gaps} from './listen.js'
 import {families} from './families.js'
 import {scenes} from './hunt.js'
 import {passages} from './context.js'
-import {prepare,priorSets,wordSets,curriculum,tenses,migrateLevels} from './course.js'
+import {prepare,priorSets,wordSets,curriculum,tenses,migrateLevels,upgradeOrder} from './course.js'
 import {review,pick,shuffled,choose} from './review.js'
 const stream=document.querySelector('#stream')
 const stats=document.querySelector('#stats')
@@ -35,18 +35,32 @@ if(!state.previousSets){
    if(g.id===state.setId)state.setId=sets.find(s=>s.words.some(w=>w.id===(g.words.find(c=>!locked(c))||g.words[0]).id))?.id
  }
 }
+upgradeOrder(state,cards,sets,locked)
 migrateLevels(state,sets,locked)
 
 const activeLevel=()=>curriculum(state,sets,locked)
 let short,pools,stage,windowSize
 function updateCourse(){
  const level=activeLevel()
- const size=level===1?40+5*Math.floor(cards.filter(c=>locked(c)||state.reviews[c.id]?.reps||state.production?.[c.id]?.reps).length/3):Infinity
- if(stage===level&&windowSize===size)return
- windowSize=size
+ // Introduce a small group of new sets at every level. Old material stays
+ // available for spaced review without opening the entire new level at once.
+ const local=sets.filter(g=>g.level===level)
+ const firstOpen=local.findIndex(g=>g.words.some(c=>!locked(c)))
+ const start=firstOpen<0?local.length:firstOpen
+ const seen=c=>locked(c)||state.reviews[c.id]?.reps||state.production[c.id]?.reps
+ const familiar=local.slice(start,start+4).filter(g=>g.words.filter(seen).length>=3).length
+ const size=start+4+familiar
+ const signature=size+'/'+state.setId
+ if(stage===level&&windowSize===signature)return
+ windowSize=signature
  stage=level
+ const allowed=new Set(local.slice(0,size))
  const available=sets.filter(g=>g.level<=stage).flatMap(g=>g.words).filter(c=>c.he.length<24&&c.en.length<=34)
- const first=available.filter((c,i)=>i<size||locked(c)||stars[c.key]||state.reviews[c.id]||state.production?.[c.id])
+ const first=sets.filter(g=>g.level<=stage).flatMap(g=>g.words.filter(c=>
+   g.level<stage||allowed.has(g)||g.id===state.setId||state.reviews[c.id]||state.production[c.id]
+ )).filter(c=>c.he.length<24&&c.en.length<=34)
+ // Some early bundles contain no verbs. Keep a small present-tense pool.
+ const verbs=first.filter(c=>c.forms)
  short=first
 pools={
   roots:trees.filter(f=>f.base.level<=stage||f.base.id==='rats.run').flatMap(f=>f.nodes),
@@ -54,18 +68,17 @@ pools={
   context:available.filter(c=>passages.some(p=>p.level<=stage&&p.id===c.id)),
   meaning:short,
   produce:short,
-  gender:available.filter(c=>c.gender&&!c.gender.includes('·')&&!c.gender.includes(' or ')).slice(0,size===Infinity?size:Math.max(6,size-34)),
+  gender:available.filter(c=>c.gender&&!c.gender.includes('·')&&!c.gender.includes(' or ')).slice(0,Math.max(6,first.length-20)),
   flip:short,
   match:short.filter(c=>c.en.length<=16&&c.he.length<=16),
-  verb:short.filter(c=>c.forms),
+  verb:verbs.length>=4?verbs:available.filter(c=>c.forms).slice(0,4),
   sentence:short.filter(c=>c.sentence[0].length<49&&c.sentence[2].length<65&&c.tokens.every(Boolean)),
   build:short.filter(c=>c.tokens.length>=3&&c.tokens.length<=6&&c.sentence[0].length<39&&c.sentence[2].length<50&&!/[,:;]/.test(c.sentence[0])),
   word:short.filter(c=>c.sentence[0].length<44&&c.sentence[2].length<55)
 }
  for(const type of ['hunt','context']){
    const early=pools[type].filter(c=>first.includes(c))
-   if(early.length>=5)pools[type]=early
-   else pools[type]=pools[type].slice(0,8)
+   pools[type]=early.length>=4?early:[...new Set([...early,...pools[type]])].slice(0,5)
  }
  pools.transfer=pools.context
  pools.dictation=pools.context.filter(c=>passages.find(p=>p.id===c.id).audio).concat(gaps.filter(g=>g.level<=stage))

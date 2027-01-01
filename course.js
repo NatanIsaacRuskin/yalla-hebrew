@@ -3,16 +3,16 @@ export const path=[
   {name:"Foundation", topic:"Talk about today",
    goal:"Introduce yourself, order coffee and describe your routine.",
    tiers:["Survival core", "Everyday verbs", "Caf\u00e9 & food", "Little glue words", "Questions & amounts", "People", beginnerTier],
-   lessons:["basics-1", "basics-2", "basics-3", "basics-4", "basics-5", "pres1-1", "pres1-4", "pron-1", "pron-2", "nouns-1", "pres2-1", "pres2-3"]},
+   lessons:["basics-1", "basics-2", "basics-3", "basics-4", "basics-5", "pres1-1", "connect-2", "pres1-4", "pron-1", "pron-2", "nouns-1", "pres2-1", "pres2-3"]},
   {name:"Steps", topic:"Tell a story",
    goal:"Say what happened, where you were and how you felt.",
    tiers:["Time", "Moving through the day", "How you feel", "More verbs", "Places", "New verbs 1: everyday actions", "Describing things"],
-   lessons:["past1-1", "past1-4", "past1-2", "past1-3", "past2-1", "past2-3", "connect-1", "connect-2", "pron-4", "pres1-2", "pres1-3", "pres2-5", "pres2-7"]},
+   lessons:["past1-1", "past1-4", "past1-2", "past1-3", "past2-1", "past2-3", "connect-1", "pron-4", "pres1-2", "pres1-3", "pres2-5", "pres2-7"]},
   {name:"Columns", topic:"Make plans",
    goal:"Plan a trip, arrange a time and ask for what you need.",
    tiers:["Getting around", "Numbers & days", "Everyday nouns", "At the shop", "Pi'el verbs", "Hif'il verbs", "Numbers: teens and tens"],
    lessons:["fut1-1", "fut1-4", "fut1-2", "fut1-3", "fut1-5", "fut1-6", "fut2-1", "fut2-4", "nouns-3", "nouns-4", "nouns-5", "nouns-6"]},
-  {name:"Sanctuary", topic:"Connect ideas",
+  {name:"Sanctuary", topic:"Explain and compare",
    goal:"Explain a choice, compare options and talk about possibilities.",
    tiers:["Talking tools 2: linking ideas", "Daily verbs 1", "Daily verbs 2", "Hif'il and nif'al verbs", "Hitpa'el verbs", "Colours and feelings"],
    lessons:["connect-3", "nuance-1", "nuance-2", "linking-1", "linking-2", "pres2-2", "pres2-4", "pres2-6", "pres2-8", "past2-2", "past2-4", "past2-5", "past2-7"]},
@@ -31,7 +31,7 @@ const past=new Set('sa-me-akh.happy et-mol.yesterday kvar.already af-e-khad.nobo
 const future=new Set('ma-khar.tomorrow nir-e.we-ll be-se-der.ok'.split(' '))
 // Highest-use conversational words come first. These bundles teach a
 // sentence pattern together, rather than treating every spelling in isolation.
-const startSets=[
+const previousStart=[
  ['I, you and yes or no','אני אתה את כן לא'],
  ['What is this?','זה מה הוא היא מי'],
  ['Ask for something','רוצה צריך יש אין לי'],
@@ -50,7 +50,14 @@ const startSets=[
  ['Make plans','בית עבודה זמן מקום כסף'],
  ['Ask for help','בעיה שאלה אחד משהו מישהו'],
  ['Everyday replies','בטח אולי ממש בדיוק נכון']
-].map(([title,keys])=>({title,keys:keys.split(' ')}))
+].map(([title,keys],i)=>({id:'core-'+i,title,keys:keys.split(' ')}))
+// Keep existing IDs when moving sets so saved practice still opens the same words.
+const startSets=previousStart.slice()
+startSets.splice(3,0,...startSets.splice(10,1))
+startSets.splice(7,0,{id:'links-choice',title:'Add detail and compare',keys:['אז','בלי','כמו','אפילו']})
+startSets.splice(12,0,{id:'links-reason',title:'Give a reason or purpose',keys:['בגלל','לכן','בשביל','כדי']})
+startSets.splice(17,0,{id:'links-time',title:'Put events in order',keys:['לפני','אחרי','עד','תמיד']})
+const previousPriority=new Map(previousStart.flatMap((s,i)=>s.keys.map(key=>[key,i])))
 const priority=new Map(startSets.flatMap((s,i)=>s.keys.map(key=>[key,i])))
 const second=new Set('אפילו לפני עד בין לו בגלל בשביל פשוט שוב אחר כאילו ככה תמיד פעם'.split(' '))
 function originalLevel(c){
@@ -59,11 +66,14 @@ function originalLevel(c){
  const level=['makh-lit.decide','ko-tev.write'].includes(c.id)?1:step.level
  return Math.max(level,past.has(c.id)?2:future.has(c.id)?3:1)
 }
+function placement(c,order){
+ return {level:order.has(c.key)?1:second.has(c.key)?Math.min(2,c.originalLevel):c.originalLevel,
+   priority:order.get(c.key)??(order.size/5+1+(c.frequencyBand||5))}
+}
 export function prepare(cards){
  for(const c of cards){
    c.originalLevel=originalLevel(c)
-   c.level=priority.has(c.key)?1:second.has(c.key)?Math.min(2,c.originalLevel):c.originalLevel
-   c.priority=priority.get(c.key)??(20+(c.frequencyBand||5))
+   Object.assign(c,placement(c,priority))
    if(c.forms){
      const box=document.createElement('div')
      box.innerHTML=c.table
@@ -78,13 +88,13 @@ export function lessonsAt(lessons,level){
  }))
 }
 
-export function wordSets(cards){
+export function wordSets(cards,starter=startSets,order=priority){
  const byKey=new Map(cards.map(c=>[c.key,c]))
- const sets=startSets.map(({title,keys},i)=>({
-   id:'core-'+i,level:1,title,words:keys.map(k=>byKey.get(k))
+ const sets=starter.map(({title,keys,id})=>({
+   id,level:1,title,words:keys.map(k=>byKey.get(k))
  }))
  for(const step of path){
-   const pool=cards.filter(c=>c.level===step.level&&!priority.has(c.key))
+   const pool=cards.filter(c=>c.level===step.level&&!order.has(c.key))
    const groups=new Map()
    for(const c of pool){
      const title=c.tier!==beginnerTier?c.tier:
@@ -173,6 +183,31 @@ export function curriculum(state,sets,locked){
  return path.length
 }
 
+// Snapshot the level reached under the old set layout before moving vocabulary.
+// A saved set that was split follows its first unfinished word.
+export function upgradeOrder(state,cards,sets,locked){
+ if(state.connectorOrder)return
+ if(state.tierPath||state.peakElo!=null||state.xp||state.setId){
+   const previous=cards.map(c=>({...c,...placement(c,previousPriority),source:c}))
+   const groups=wordSets(previous,previousStart,previousPriority)
+   const known=c=>locked(c.source)
+   const oldPath=path.map(s=>({...s,lessons:s.lessons.filter(id=>id!=='connect-2')}))
+   oldPath[1].lessons.push('connect-2')
+   if(state.tierPath){
+     for(const step of oldPath.slice(0,-1)){
+       if(step.level<state.legacyLevel)continue
+       const intro=step.level<=2&&path[step.level].lessons[0]
+       if(groups.some(g=>g.level===step.level&&!g.words.every(known))||
+          step.lessons.some(id=>!state.read?.[id])||(intro&&!state.read?.[intro]))break
+       state.legacyLevel=step.level+1
+     }
+   }else migrateLevels(state,groups,known)
+   const saved=groups.find(g=>g.id===state.setId)
+   const next=saved?.words.find(c=>!known(c))||saved?.words[0]
+   if(next)state.setId=sets.find(g=>g.words.includes(next.source))?.id
+ }
+ state.connectorOrder=true
+}
 // Only the one-time upgrade reads old scores, to retain already-open levels.
 export function migrateLevels(state,sets,locked){
  if(state.tierPath)return

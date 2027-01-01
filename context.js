@@ -45,3 +45,27 @@ export function contextCard({item,c,hero,prompt,controls,el,btn,lookup,grade}){
  },'action')
  controls.append(el('h3','What does the highlighted word mean?'),input,reveal)
 }
+
+// Present-tense examples pair inference with a different sentence for recall.
+const links=[
+ ['gam.also','אני רוצה קפה. דנה רוצה גם קפה.','גם','also','Both people want coffee.','I want coffee. Dana also wants coffee.','אני גר פה. הוא ___ גר פה.','I live here. He also lives here.'],
+ ['a-val.but','אני רוצה לבוא, אבל אין לי זמן.','אבל','but','What I want conflicts with the time I have.','I want to come, but I have no time.','יש לי כסף, ___ אין לי זמן.','I have money, but I have no time.'],
+ ['ki.because','אני שותה מים כי אני צמא.','כי','because','Being thirsty explains the drink.','I drink water because I’m thirsty.','אני בבית ___ אני עייף.','I’m home because I’m tired.'],
+ ['o.or','מה אתה רוצה, תה או קפה? רק אחד.','או','or','You have to choose one drink.','What do you want, tea or coffee? Just one.','אתה גר פה ___ שם?','Do you live here or there?'],
+ ['im.if','אם יש לי זמן, אני בא. אין לי זמן היום.','אם','if','Coming depends on having time.','If I have time, I come. I have no time today.','אני בא ___ אתה בא.','I’m coming if you’re coming.'],
+ ['az.so','אין קפה, אז אני שותה תה.','אז','so','No coffee leads to a change of drink.','There’s no coffee, so I’m drinking tea.','יש לי זמן, ___ אני בא.','I have time, so I’m coming.'],
+ ['bli.without','אני לא רוצה חלב. קפה בלי חלב, בבקשה.','בלי','without','The speaker wants the milk left out.','I don’t want milk. Coffee without milk, please.','תה ___ סוכר, בבקשה.','Tea without sugar, please.'],
+ ['kmo.like','דנה רוצה תה. גם אני רוצה תה, כמו דנה.','כמו','like','The drinks are the same.','Dana wants tea. I want tea too, like Dana.','אני רוצה קפה ___ שלך.','I want coffee like yours.'],
+ ['a-fi-lu.even','כולם פה, אפילו דני! הוא תמיד בבית.','אפילו','even','Danny is the surprise guest.','Everyone is here, even Danny! He’s always at home.','אין לי ___ דקה.','I don’t have even a minute.'],
+ ['big-lal.because','יש גשם חזק. אני בבית בגלל הגשם.','בגלל','because of','The rain explains why I’m home.','There’s heavy rain. I’m home because of the rain.','אני עייף ___ העבודה.','I’m tired because of work.'],
+ ['la-khen.so','אני עייף, לכן אני לא בא.','לכן','therefore','Staying away is the result of being tired.','I’m tired, therefore I’m not coming.','אין לי זמן, ___ אני הולך.','I have no time, therefore I’m leaving.'],
+ ['bish-vil.for','זה לא שלי. זה בשביל דנה. זה שלה.','בשביל','for','Dana is the intended recipient.','This isn’t for me. It’s for Dana. It’s hers.','הקפה הזה ___ מי?','Who is this coffee for?'],
+ ['ke-dei.in','אני רוצה לדבר עברית. אני לומד כדי לדבר.','כדי','in order to','Speaking is the goal of studying.','I want to speak Hebrew. I study in order to speak.','אני עובד ___ לקנות בית.','I work in order to buy a house.'],
+ ['lif-nei.before','קודם קפה, אחר כך עבודה. קפה לפני העבודה.','לפני','before','Coffee comes first.','First coffee, then work. Coffee before work.','אני אוכל ___ העבודה.','I eat before work.'],
+ ['a-kha-rei.after','קודם עבודה, אחר כך ים. אני הולך לים אחרי העבודה.','אחרי','after','Work comes first.','First work, then the beach. I go to the beach after work.','אני בבית ___ העבודה.','I’m home after work.'],
+ ['ad.until','אני עובד מתשע עד חמש. בחמש אני הולך הביתה.','עד','until','Five is the end of the shift.','I work from nine until five. At five I go home.','אני פה ___ שש.','I’m here until six.'],
+ ['ta-mid.always','כל יום אני פה. אני תמיד פה.','תמיד','always','It happens every day.','Every day I’m here. I’m always here.','אני ___ שותה קפה בבוקר.','I always drink coffee in the morning.']
+]
+for(const [id,text,target,meaning,clue,translation,line,gloss] of links){
+ passages.push({level:1,id,text,target,meaning,clue,translation,transfer:[line,gloss]})
+}
