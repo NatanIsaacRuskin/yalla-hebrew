@@ -180,7 +180,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      const key=word+'|'+context.title
      const toggle=btn('',()=>{
        if(deck[key])delete deck[key]
-       else deck[key]={word,meaning,text:context.title,level:context.story||activeLevel(),song:!!context.song,due:Date.now()}
+       else deck[key]={word,meaning,text:context.title,level:context.story||activeLevel(),song:!!context.song,...(context.photo?{photo:context.photo}:{}),due:Date.now()}
        save()
        refresh()
      },'link story-save')
@@ -575,7 +575,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      slide.classList.add('story','story-review')
      const {word,text,meaning}=card
      const key=word+'|'+text
-     const label=el('div',card.song?'From your songs':'From your stories','label')
+     const label=el('div',card.photo?'From your photos':card.song?'From your songs':'From your stories','label')
      const face=el('h2',word)
      face.lang='he'
      hero.append(label,prompt)
@@ -585,15 +585,26 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      let helped=false
      face.replaceChildren(btn(word,()=>{
        helped=true
-       lookup(word,{title:text})
+       lookup(word,{title:text},card.photo?{e:meaning,t:card.photo.t}:undefined)
      },'token'))
-     const hint=btn('Show original story',()=>{
+     if(card.photo){
+       const {name,i,x,y}=card.photo
+       const scene=el('div','','photo-memory')
+       scene.style.backgroundImage=name==='aviv'?'url(aviv.webp)':'url(dana.webp)'
+       scene.style.backgroundPosition=(i%3*50)+'% '+(i<3?0:100)+'%'
+       const pin=el('span')
+       pin.style.left=x+'%'
+       pin.style.top=y+'%'
+       scene.append(pin)
+       passage.prepend(scene)
+     }
+     const hint=btn(card.photo?'Show photo':'Show original story',()=>{
        helped=true
        hint.remove()
        prompt.append(passage)
      },'link')
      const reveal=btn('Reveal meaning',()=>{
-       face.replaceChildren(btn(word,()=>lookup(word,{title:text}),'token'))
+       face.replaceChildren(btn(word,()=>lookup(word,{title:text},card.photo?{e:meaning,t:card.photo.t}:undefined),'token'))
        prompt.append(passage)
        tokens(passage,{title:text})
        const row=el('div','','row')
@@ -867,6 +878,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
            row.append(copy,el('span','›'))
            body.append(row)
          }
+         if(read)body.append(btn('Photo stories · Dana & Aviv  ›',()=>start('photos'),'list'))
          if(tab==='Listen')body.append(btn('Songs',()=>{stopSong=songs(body,el,btn,()=>change('Listen'),familiar)},'list'))
        }
        state.practiceTab=tab;save()

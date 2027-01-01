@@ -1,3 +1,4 @@
+import {photoPost} from './photos.js'
 import {studied,closestTexts} from './practice-pool.js'
 import {attempt} from './journey.js'
 import './keyboard.js'
@@ -509,7 +510,10 @@ function fill(){
      storyGap=0
    }else{
      const task=connect(queue.shift())
-     const slide=show(task)
+     const photo=task.type==='story'&&!sessionType&&!task.retry&&!task.due&&
+       Date.now()-(state.photoLast||0)>12*3600000&&
+       !stream.querySelector('.photo-post')
+     const slide=photo?photoPost(stream,ui,state,save):show(task)
      if(task.due)slide.querySelector('.label')?.classList.add('scheduled-review')
      if(task.type==='transfer'&&task.linked==='context'){
        slide.querySelector('.label').textContent='Same word · New scene'
@@ -614,7 +618,7 @@ function toggleQuiet(){
  noticeTimer=setTimeout(()=>{notice.hidden=true},2000)
 }
 function start(which,target){
- const practicing=(which==='feed'&&!!target)||which==='weak'
+ const practicing=(which==='feed'&&!!target)||which==='weak'||which==='photos'
  const drill=which==='practice'||which==='due'||practicing
  learnBack.textContent=practicing?'← Practice':'← Learn'
  learnBack.onclick=()=>start(practicing?'write':'sets')
@@ -633,6 +637,10 @@ function start(which,target){
  storyGap=turn=combo=lastIndex=0
  queue=[]
  counters()
+ if(mode==='photos'){
+   current=photoPost(stream,ui,state,save,true)
+   return
+ }
  if(ui.open(mode,target))return
  if(mode==='extraRound'){
    target.forEach((word,i)=>ui.learningCard('extra',{word,n:i+1,total:target.length}))
