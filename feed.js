@@ -1,7 +1,7 @@
 import {photoPost} from './photos.js'
 import {studied,closestTexts} from './practice-pool.js'
 import {attempt} from './journey.js'
-import './keyboard.js'
+import {resizingFeed} from './keyboard.js'
 import {storyDeck} from './stories.js'
 import {gaps,stopAudio} from './listen.js'
 import {families} from './families.js'
@@ -527,7 +527,7 @@ function fill(){
  }
 }
 function scroll(){
- if(stream.hidden||mode==='practice'||!current)return
+ if(resizingFeed()||stream.hidden||mode==='practice'||!current)return
  const index=stream.clientHeight>610?Math.round(stream.scrollTop/stream.clientHeight):
    [...stream.children].findIndex(el=>el.getBoundingClientRect().bottom>stream.clientHeight/2)
  const target=stream.children[index]
@@ -542,6 +542,7 @@ function scroll(){
 }
 stream.addEventListener('scroll',scroll,{passive:true})
 stream.addEventListener('scrollend',()=>{
+ if(resizingFeed())return
  scroll()
  if(mode!=='feed'||lastIndex<12||!current)return
  const anchor=current.getBoundingClientRect().top
