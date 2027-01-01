@@ -36,6 +36,7 @@ export function adaptiveCard({slide,g,state,locked,el,btn,detail,hooks,recordRec
  const complete=(ok,guided)=>{
    state.support??={}
    state.support[c.id]=!ok
+   const priorGap=state.retained?.[c.id]?.gap||0
    if(!guided)recordRecall(c,ok)
    else save()
    const finished=g.words.every(locked)
@@ -43,6 +44,8 @@ export function adaptiveCard({slide,g,state,locked,el,btn,detail,hooks,recordRec
    label.textContent=guided?'Guided practice':'Recall'
    prompt.replaceChildren(title(),btn(c.he,()=>detail(c),'big'),el('div',c.tr,'tr'),el('div',c.en))
    controls.replaceChildren(el('b',result,ok?'good':'miss'),el('small',c.root))
+   const gap=state.retained?.[c.id]?.gap||0
+   if(gap>priorGap)controls.append(el('small','Remembered after '+gap+(gap===1?' day':' days'),'good'))
    if(!ok&&hook)controls.append(el('small',hook))
    controls.append(el('div',c.sentence[0],'he'),el('small',c.sentence[2]))
    if(done)next.replaceWith(btn(finished?'Back to Learn':'Continue →',()=>done(finished),'next'))

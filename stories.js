@@ -1,3 +1,4 @@
+import {dialogues,sceneGlosses} from './daily-scenes.js'
 import {neighborhoodStories} from './neighborhood.js'
 import {shuffled} from './review.js'
 // Each entry includes the decisive clue and a natural translation. The first
@@ -96,7 +97,7 @@ export const stories=[
  [6,'דנה כתבה ״אני כבר יורדת״. אחרי רבע שעה היא שאלה אם ראיתי את המפתחות שלה. בקיצור, אני עדיין מחכה.',
   'What’s the narrator getting at?',['Dana is taking longer than expected','Dana has already left','The narrator found the keys'],
   'The missing keys explain the delay.',"Dana texted, “I’m coming down now.” Fifteen minutes later she asked if I’d seen her keys. Long story short, I’m still waiting."]
-].map(([level,text,question,choices,clue,translation])=>({level,text,question,choices,clue,translation})).concat(neighborhoodStories)
+].map(([level,text,question,choices,clue,translation])=>({level,text,question,choices,clue,translation})).concat(neighborhoodStories,dialogues)
 
 // Score distinct words so repeated names and pronouns don't inflate coverage.
 export function storyScore(s,known,history,now){
@@ -125,5 +126,6 @@ export function storyDeck(){
  }
 }
 export const glossary={
+ ...sceneGlosses,
  משלמת:'pays (she)',יואב:'Yoav',המזגן:'the air conditioner',הבית:'the house',בטלפון:'on the phone',וצוחקים:'and laugh',השכן:'the neighbor',רעש:'noise',המחשב:'the computer',והולך:'and go',לבית:'to a house',בכל:'all over',בתיק:'in the bag',יצאתי:'I left',לעבודה:'to work',חיכיתי:'I waited',לאוטובוס:'for the bus',ובסוף:'and in the end',הלכתי:'I walked',ברגל:'on foot',קניתי:'I bought',בדרך:'on the way',שגם:'that also',קנתה:'she bought',רציתי:'I wanted',לראות:'to see',הזמנו:'we ordered',ונשארנו:'and we stayed',תגיע:'she will arrive',נשתה:'we will drink',שהיא:'that she',אקנה:'I will buy',השתייה:'the drinks',בפארק:'in the park',האחרונה:'the last (f)',יוצאת:'leaves (f)',בעשר:'at ten',ייגמר:'will end',וחצי:'and a half',ניקח:'we will take',נישאר:'we will stay',השמיים:'the sky',אפורים:'grey (plural)',בחרנו:'we chose',בדירה:'in the apartment',הקטנה:'the small one',קרובה:'near (f)',שיצאתי:'that I left',שיש:'that there is',שמתי:'I put',לב:'heart / attention',שזה:'that this is',המשרד:'the office',שהתיקון:'that the repair',חשבונו:'his account',שילמתי:'I paid',לטכנאי:'to the technician',ובערב:'and in the evening',הכסף:'the money',אחותי:'my sister',ביקשה:'she asked',האופניים:'the bike',ועכשיו:'and now',לבקש:'to ask for',ממנה:'from her',כתוב:'written',שהכניסה:'that entry',אסורה:'forbidden (f)',עזוב:'forget it',כולם:'everyone',נכנסים:'go in',מעדיף:'prefer',לחפש:'to look for',כניסה:'entrance',כתבה:'she wrote',המפתחות:'the keys'
 }

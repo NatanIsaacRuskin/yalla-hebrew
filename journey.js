@@ -48,13 +48,15 @@ export function memory(s,cards){
  const ids=new Set(cards.map(c=>c.id))
  const active=table=>Object.keys(table||{}).filter(id=>ids.has(id)&&table[id].reps>0)
  const produced=active(s.production)
- const recognized=new Set([...active(s.reviews),...active(s.sentences)])
+ const recognized=new Set([...active(s.reviews),...active(s.inference)])
  const at=n=>produced.filter(id=>s.retained?.[id]?.gap>=n)
  const applied=produced.filter(id=>recognized.has(id))
  const due=Object.keys(s.production||{}).filter(id=>ids.has(id)&&s.production[id].due<=Date.now())
    .sort((a,b)=>s.production[a].due-s.production[b].due)
  return [['Recognized',[...recognized]],['Recalled in Hebrew',produced],['Usable in both directions',applied],
-   ['Recalled after 7+ days',at(7)],['Recalled after 30+ days',at(30)],['Recall due now',due]]
+   ['Recalled after 7+ days',at(7)],['Recalled after 30+ days',at(30)],['Recall due now',due],
+   ['Inferred from context',active(s.inference)],['Used in sentences',active(s.sentences)],
+   ['Written by ear',active(s.dictation)],['Conjugated',active(s.conjugation)]]
    .map(([title,list])=>[title,list.length,list])
 }
 export function questsPanel(state,el){
@@ -75,7 +77,14 @@ export function journey({state,cards,openWord,page,el,btn,start,screen}){
  screen('My vocabulary','Progress')
  page.append(btn('← Temple',()=>start('temple'),'link'))
  const list=el('section','','goals memory')
- list.append(el('h3','Core vocabulary'))
+ const steps=el('div','','retention-strip')
+ for(const [days,title] of [[1,'1 day'],[7,'7 days'],[30,'30 days']]){
+   const count=cards.filter(c=>state.production?.[c.id]?.reps&&state.retained?.[c.id]?.gap>=days).length
+   const tile=el('div')
+   tile.append(el('b',String(count)),el('small',title))
+   steps.append(tile)
+ }
+ list.append(el('h3','What stuck?'),steps,el('small','Words you recalled after at least this long between attempts. A miss restarts that word’s clock.'),el('h3','Core vocabulary'))
  const index=new Map(cards.map(c=>[c.id,c]))
  for(const [label,value,ids] of memory(state,cards)){
    const panel=el('details')
@@ -97,6 +106,6 @@ export function journey({state,cards,openWord,page,el,btn,start,screen}){
    panel.ontoggle=()=>{if(panel.open&&panel.childElementCount===1)append()}
    list.append(panel)
  }
- list.append(el('small','Usable words have both a successful recognition and a Hebrew recall. Retention requires a real gap between successful recalls. A miss restarts that word’s clock.'),btn('Review due words',()=>start('due'),'action'))
+ list.append(el('small','Open a word to see when each skill is due for review.'),btn('Review due words',()=>start('due'),'action'))
  page.append(list)
 }

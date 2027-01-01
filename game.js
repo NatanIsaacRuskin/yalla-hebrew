@@ -1,3 +1,4 @@
+import {memoryStage,skillSummary} from './skills.js'
 import {studied} from './practice-pool.js'
 import {attempt,journey,questsPanel} from './journey.js'
 import {installExtra,extraMenu,extraCard,extraSource} from './extra.js'
@@ -5,11 +6,10 @@ import {enableWords,resolveWord,choiceLookup} from './lookup.js'
 import {songs} from './songs.js'
 import {releaseInfo} from './updates.js'
 import {familyGame} from './families.js'
-import {hunt} from './hunt.js'
 import {adaptiveCard} from './adaptive.js'
 import {exercise} from './practice.js'
 import {soundControls,listening,stopAudio} from './listen.js'
-import {contextCard,passages} from './context.js'
+import {contextCard,passages,contexts} from './context.js'
 import {glossary} from './stories.js'
 import {conversation} from './conversation.js'
 import {lessonsAt,path,checkpoint,coreLessons} from './course.js'
@@ -202,6 +202,17 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      const title=el('div','','entry')
      title.append(el('h2',c.he),el('span',c.tr,'tr'),el('h3',c.en),el('p',[c.gender.replace(' · feminine form below',''),c.root].filter(Boolean).join(' · ')))
      title.append(el('small',locked(c)?'Learned':(state.recalls[c.id]||0)+' / 3 recalls','mastery-stage'))
+     const skills=skillSummary(state,c.id)
+     if(skills.length){
+       const progress=el('details','','word-progress')
+       progress.append(el('summary',memoryStage(state,c.id)))
+       for(const [name,due] of skills){
+         const row=el('div')
+         row.append(el('span',name),el('small',due))
+         progress.append(row)
+       }
+       title.append(progress)
+     }
      const example=el('div','','panel')
      example.append(el('h3',c.sentence[0]),el('small',c.sentence[1],'tr'),el('p',c.sentence[2]))
      tokens(example,c)
@@ -537,19 +548,12 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      }})
      return slide
    }
-   if(type==='hunt'){
-     slide.classList.add('story','context','hunt')
-     hunt({c:card,hero,prompt,controls,el,btn,lookup,grade:(right,helped)=>{
-       slide.leave()
-       schedule(card,right,type,helped)
-       award()
-     }})
-     return slide
-   }
    if(type==='context'){
-     const item=passages.find(p=>p.id===card.id)
-     slide.classList.add('story','context')
-     contextCard({item,c:card,hero,prompt,controls,el,btn,lookup,grade:(right,helped)=>{
+     const choices=contexts.filter(p=>p.id===card.id&&p.level<=activeLevel())
+     const item=choices[(state.inference?.[card.id]?.visits||0)%choices.length]
+     slide.dataset.word=card.id
+     slide.classList.add('story','context','inference')
+     slide.activate=contextCard({item,state,save,c:card,hero,prompt,controls,el,btn,lookup,grade:(right,helped)=>{
        slide.leave()
        schedule(card,right,'context',helped)
        award()
@@ -841,11 +845,11 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
        else if(tab==='Write')writing({page:body,known,state,save,award,detail,cards,tokens,btn,el,level})
        else{
          const read=tab==='Read',drills=tab==='Drills'
-         const modes=drills?['produce','verb','roots']:read?['story','hunt','context','transfer']:['listen','dictation','speak']
+         const modes=drills?['produce','verb','roots']:read?['story','context','transfer']:['listen','dictation','speak']
          body.append(el('h2',drills?'Recall & forms':read?'Read for clues':'Train your ear'))
          const description=drills?'Recall words, change verb forms and explore related words.':read?'Use familiar words to figure out new ones.':'Listen for familiar words at normal or slow speed.'
          body.append(el('p',learned.length?description:'Try a starter round or visit Learn to build your vocabulary.'))
-         const hints={verb:learned.some(c=>c.forms)?'Change a familiar verb to fit the subject':'Starter verbs in unlocked tenses',roots:'Connect a verb to words from its family',speak:'Say it aloud, listen and compare',hunt:'Pick a meaning, then prove it',context:'Infer a word without choices',story:'Read a scene and answer a question',transfer:'Fill a gap in a new sentence',produce:learned.length?learned.length+' familiar '+(learned.length===1?'word':'words')+' to recall':'Start with your first set',listen:'Answer a question by ear',dictation:'Type the word you hear'}
+         const hints={verb:learned.some(c=>c.forms)?'Change a familiar verb to fit the subject':'Starter verbs in unlocked tenses',roots:'Connect a verb to words from its family',speak:'Say it aloud, listen and compare',context:'Work out a word from the sentence',story:'Read a scene and answer a question',transfer:'Fill a gap in a new sentence',produce:learned.length?learned.length+' familiar '+(learned.length===1?'word':'words')+' to recall':'Start with your first set',listen:'Answer a question by ear',dictation:'Type the word you hear'}
          body.classList.add('practice-menu')
          const weak=weaknesses()
          if(drills&&weak.length){

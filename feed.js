@@ -4,8 +4,8 @@ import './keyboard.js'
 import {storyDeck} from './stories.js'
 import {gaps} from './listen.js'
 import {families} from './families.js'
-import {scenes} from './hunt.js'
-import {passages} from './context.js'
+import {skillStore,followUp,rankContext} from './skills.js'
+import {passages,contexts} from './context.js'
 import {prepare,priorSets,wordSets,curriculum,tenses,migrateLevels,upgradeOrder} from './course.js'
 import {review,pick,shuffled,choose} from './review.js'
 const stream=document.querySelector('#stream')
@@ -21,7 +21,8 @@ state.production??={}
 state.dictation??={}
 state.sentences??={}
 state.roots??={}
-const track=type=>type==='roots'?state.roots:type==='transfer'?state.sentences:type==='dictation'?state.dictation:type==='produce'?state.production:state.reviews
+const track=type=>skillStore(state,type)
+if(state.types?.includes('hunt'))state.types=[...new Set(state.types.map(t=>t==='hunt'?'context':t))]
 const save=()=>{localStorage.setItem('yalla-fresh-v1',JSON.stringify(state));window.yallaSave?.()}
 const cards=await fetch('data/cards.json').then(r=>r.json())
 prepare(cards)
@@ -65,8 +66,7 @@ function updateCourse(){
  short=first
 pools={
   roots:trees.filter(f=>f.base.level<=stage||f.base.id==='rats.run').flatMap(f=>f.nodes),
-  hunt:available.filter(c=>scenes.some(s=>s.level<=stage&&s.id===c.id)),
-  context:available.filter(c=>passages.some(p=>p.level<=stage&&p.id===c.id)),
+  context:available.filter(c=>contexts.some(p=>p.level<=stage&&p.id===c.id)),
   meaning:short,
   produce:short,
   gender:available.filter(c=>c.gender&&!c.gender.includes('·')&&!c.gender.includes(' or ')).slice(0,Math.max(6,first.length-20)),
@@ -78,19 +78,22 @@ pools={
   word:short.filter(c=>c.sentence[0].length<44&&c.sentence[2].length<55)
 }
  // Review includes material encountered outside the current feed window.
- const fullContext=pools.context
- reviewPools={roots:pools.roots,produce:available,flip:available,transfer:fullContext,
-   dictation:fullContext.filter(c=>passages.find(p=>p.id===c.id).audio).concat(gaps.filter(g=>g.level<=stage))}
- for(const type of ['hunt','context']){
-   const early=pools[type].filter(c=>first.includes(c))
-   pools[type]=early.length>=4?early:[...new Set([...early,...pools[type]])].slice(0,5)
+ const transfer=pools.context.filter(c=>passages.some(p=>p.id===c.id&&p.level<=stage))
+ const recorded=transfer.filter(c=>passages.some(p=>p.id===c.id&&p.level<=stage&&p.audio))
+ const audioGaps=gaps.filter(g=>g.level<=stage)
+ reviewPools={roots:pools.roots,produce:available,flip:available,transfer,context:pools.context,
+   gender:pools.gender,build:pools.build,verb:available.filter(c=>c.forms),dictation:[...recorded,...audioGaps]}
+ const early=items=>{
+   const subset=items.filter(c=>first.includes(c))
+   return subset.length>=4?subset:[...new Set([...subset,...items])].slice(0,5)
  }
- pools.transfer=pools.context
- pools.dictation=pools.context.filter(c=>passages.find(p=>p.id===c.id).audio).concat(gaps.filter(g=>g.level<=stage))
+ pools.context=early(pools.context)
+ pools.transfer=early(transfer)
+ pools.dictation=[...recorded,...audioGaps]
 }
 updateCourse()
-const labels={verb:'Conjugation',roots:'Root trees',hunt:'Clue hunt',dictation:'Listen & fill',transfer:'Use it again',produce:'English → Hebrew',listen:'Listening',context:'From context',focus:'Set practice',story:'Short stories',grammar:'Grammar lesson',write:'Write in Hebrew',gender:'Which gender?',meaning:'Pick the meaning',flip:'Flashcard',match:'Match four pairs',sentence:'Tap a word',word:'Word break',build:'Build the sentence'}
-const mix=['roots','hunt','produce','transfer','dictation','listen','context','context','focus','story','grammar','write','story','meaning','meaning','verb','flip','match','gender','build','sentence','word','verb','flip']
+const labels={verb:'Conjugation',roots:'Root trees',dictation:'Listen & fill',transfer:'Use it again',produce:'English → Hebrew',listen:'Listening',context:'From context',focus:'Set practice',story:'Short stories',grammar:'Grammar lesson',write:'Write in Hebrew',gender:'Which gender?',meaning:'Pick the meaning',flip:'Flashcard',match:'Match four pairs',sentence:'Tap a word',word:'Word break',build:'Build the sentence'}
+const mix=['roots','produce','transfer','dictation','listen','context','context','focus','story','grammar','write','story','meaning','meaning','verb','flip','match','gender','build','sentence','word','verb','flip']
 if(state.types&&!state.contextAdded&&mix.filter(t=>t!=='context'&&t!=='listen').every(t=>state.types.includes(t)))state.types.push('context')
 state.contextAdded=true
 if(state.types&&mix.every(t=>t==='focus'||state.types.includes(t))&&!state.types.includes('focus')&&!state.focusMigrated){
@@ -122,22 +125,17 @@ function schedule(word,right,source,assisted=false){
  if(!assisted)attempt(state,source,right,word.level||stage,word.id)
  if(source==='produce'&&!assisted)ui.trackRecall(word,right)
  const stats=track(source)
- stats[word.id]=review(stats[word.id],right,Date.now())
+ const old=stats[word.id]
+ stats[word.id]={...review(old,right,Date.now()),visits:(old?.visits||0)+1}
+ if(assisted)stats[word.id].assisted=true
  if(mode!=='feed')return
  queue=queue.filter(p=>!p.retry||p.card.id!==word.id||track(p.type)!==stats)
  const enabled=type=>sessionType?sessionType===type:state.types?state.types.includes(type):type!=='dictation'&&type!=='listen'
- const follow=['hunt','context'].includes(source)?['transfer','dictation','produce']:['produce','dictation','transfer']
  if(right){
-   if(['context','hunt','transfer','dictation'].includes(source)){
-     const options=follow.filter(t=>t!==source&&enabled(t)&&pools[t].includes(word)
-       &&!(track(t)[word.id]?.due>Date.now()))
-     // Prefer an untried skill, then the one waiting longest.
-     options.sort((a,b)=>(track(a)[word.id]?.due||0)-(track(b)[word.id]?.due||0))
-     if(options.length){
-       const type=options[0]
-       queue=queue.filter(p=>p.type!==type||p.card!==word)
-       queue.splice(5+Math.floor(Math.random()*4),0,{type,card:word,retry:true,linked:source})
-     }
+   const type=followUp(source,word,enabled,pools,track,Date.now())
+   if(type){
+     queue=queue.filter(p=>p.type!==type||p.card!==word)
+     queue.splice(3+Math.floor(Math.random()*3),0,{type,card:word,retry:true,linked:source})
    }
    return
  }
@@ -159,8 +157,9 @@ function practicePool(type){
    const knownNodes=pools.roots.filter(n=>known(n.family.base)||state.roots[n.id]?.reps)
    return knownNodes.length?knownNodes:null
  }
- if(['context','hunt','transfer','dictation'].includes(type)){
-   const source=type==='hunt'?scenes:passages
+ if(type==='context')return reviewPools.context
+ if(['transfer','dictation'].includes(type)){
+   const source=passages
    const byId=new Map(available.map(c=>[c.id,c]))
    const texts=source.filter(s=>s.level<=stage&&byId.has(s.id)&&(type!=='dictation'||s.audio))
    if(type==='dictation')texts.push(...gaps.filter(g=>g.level<=stage))
@@ -184,7 +183,7 @@ function plan(){
      return due
    }
  }
- const scheduled=['hunt','focus',null,'story','grammar',turn%20>10?'roots':'listen','focus','context',null,'focus'][slot]
+ const scheduled=['context','focus',null,'story','grammar',turn%20>10?'roots':'listen','focus','context',null,'focus'][slot]
  const free=enabled.filter(t=>t!=='focus'&&t!=='grammar'&&t!==previous)
  const type=enabled.includes(scheduled)&&previous!==scheduled?scheduled:pick(free)||pick(enabled.filter(t=>t!==previous))||enabled[0]
  types.push(type)
@@ -198,7 +197,14 @@ function plan(){
  if(sessionType&&['listen','speak'].includes(type))return {type,card:{known:ui.familiar}}
  if(['listen','speak','focus','grammar','write'].includes(type))return {type}
  let card
- if(sessionPool?.length){
+ if(type==='context'){
+   const pool=sessionPool||pools.context
+   const byId=new Map(pool.map(c=>[c.id,c]))
+   const focus=new Set((currentSet()?.words||[]).map(c=>c.id))
+   const fresh=contexts.filter(p=>p.level<=stage&&byId.has(p.id)&&!history.slice(-Math.min(10,pool.length-1)).includes(p.id))
+   const ranked=rankContext(fresh,ui.familiar,id=>studied(byId.get(id),state,locked),track(type),focus,Date.now())
+   card=byId.get(pick(ranked.slice(0,3))?.id)||pick(pool)
+ }else if(sessionPool?.length){
    const fresh=sessionPool.filter(c=>!history.slice(-Math.min(12,sessionPool.length-1||1)).includes(c.id))
    card=choose(fresh.length?fresh:sessionPool,history,stars,progress,track(type))
  }else if(type==='roots'){
@@ -243,7 +249,7 @@ function face(c){
 function show({card:c,type,group,onMatched,existing}){
  if(type==='focus')return ui.focusCard(!sessionType&&state.types?.length!==1)
  if(type==='storyReview')return ui.learningCard(type,c)
- if(['roots','hunt','transfer','dictation','listen','speak','story','grammar','write','context'].includes(type))return ui.learningCard(type,c)
+ if(['roots','transfer','dictation','listen','speak','story','grammar','write','context'].includes(type))return ui.learningCard(type,c)
  const slide=existing||document.createElement('article')
  slide.dataset.game=type
  slide.dataset.word=c.id
@@ -288,10 +294,14 @@ slide.nextElementSibling?.scrollIntoView({behavior:matchMedia('(prefers-reduced-
    if(correct!==null){
      combo=correct?combo+1:0
      const before=lastKnown
+     const priorGap=state.retained?.[c.id]?.gap||0
      for(const [word,right] of answers){
        schedule(word,right&&!assisted,type,assisted)
+       if(type==='verb'&&(!right||assisted))track(type)[word.id].missedForm=slide.formPrompt
      }
-     const change=assisted?' · With help':cards.filter(locked).length>before?' · Word learned!':''
+     const gap=state.retained?.[c.id]?.gap||0
+     const milestone=[30,7,1].find(n=>priorGap<n&&gap>=n)
+     const change=milestone?' · Remembered after '+gap+(gap===1?' day':' days'):assisted?' · With help':cards.filter(locked).length>before?' · Word learned!':''
      feedback.innerHTML=type==='match'?'<b class="good">'+explain+change+'</b>':(correct?'<b class="good">Correct'+change+(combo>1?' · '+combo+' in a row':'')+'</b>':'<b class="miss">Keep practicing'+change+'</b>')+'<span>'+explain+'</span>'
    }
    counters()
@@ -354,8 +364,10 @@ slide.nextElementSibling?.scrollIntoView({behavior:matchMedia('(prefers-reduced-
    prompt.innerHTML+='<p>'+c.en+'</p>'
    options(['Masculine','Feminine'],c.gender.startsWith('f')?'Feminine':'Masculine',root)
  }else if(type==='verb'){
-   const tense=pick(tenses(stage)),forms=tense==='Present'?c.present:c.forms[tense==='Past'?1:2]
-   const i=pick([0,1,2,3])
+   const missed=track('verb')[c.id]?.missedForm
+   const tense=missed&&tenses(stage).includes(missed.tense)?missed.tense:pick(tenses(stage)),forms=tense==='Present'?c.present:c.forms[tense==='Past'?1:2]
+   const i=missed?.tense===tense?missed.i:pick([0,1,2,3])
+   slide.formPrompt={tense,i}
    const people=tense==='Present'?['He','She','They (m)','They (f)']:['I','He','She','They']
    label.textContent=people[i]+' · '+tense
    prompt.innerHTML+='<p>'+c.en+'</p>'
@@ -464,7 +476,7 @@ function connect(task){
  const group=currentSet()
  if(!group)return task
  if(task.type==='listen')return {...task,card:group.words}
- if(task.type==='story')return task
+ if(task.type==='story'||task.type==='context')return task
  if(task.type==='roots'){
    const related=pools.roots.filter(n=>group.words.includes(n.family.base))
    return related.length?{...task,card:pick(related)}:task
@@ -489,7 +501,8 @@ function fill(){
    }else{
      const task=connect(queue.shift())
      const slide=show(task)
-     if(task.type==='transfer'&&['hunt','context'].includes(task.linked)){
+     if(task.due)slide.querySelector('.label')?.classList.add('scheduled-review')
+     if(task.type==='transfer'&&task.linked==='context'){
        slide.querySelector('.label').textContent='Same word · New scene'
      }
      storyGap++
@@ -526,7 +539,7 @@ function message(title,body,action,fn){
 }
 function dueCards(){
  const now=Date.now()
- return ['roots','produce','transfer','dictation','flip'].flatMap(type=>reviewPools[type].filter(c=>track(type)[c.id]?.due<=now)
+ return Object.keys(reviewPools).flatMap(type=>reviewPools[type].filter(c=>track(type)[c.id]?.due<=now)
    .map(card=>({type,card,due:track(type)[card.id].due}))).sort((a,b)=>a.due-b.due)
 }
 function weaknesses(){
@@ -565,7 +578,8 @@ function start(which,target){
    const due=mode==='weak'?weaknesses():dueCards()
    for(const [i,task] of due.slice(0,20).entries()){
      const slide=show(task)
-     slide.querySelector('.label').textContent=labels[task.type]+' · '+(i+1)+' / '+Math.min(due.length,20)
+     const label=slide.querySelector('.label')
+     label.textContent=(task.type==='verb'?label.textContent:labels[task.type])+' · '+(i+1)+' / '+Math.min(due.length,20)
    }
    if(mode==='weak')message('Round complete','Missed words come back after a minute.','Back to feed',()=>start('feed'))
    else if(due.length)message('End of batch','Skipped cards stay due. Missed words return in a minute.','Check due cards',()=>start('due'))

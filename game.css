@@ -420,3 +420,19 @@ html[data-theme][data-reading=niqqud] header .inspect{color:#382007}
 #page .modes{grid-template-columns:repeat(5,minmax(0,1fr))}
 #page .modes button{font-size:clamp(12px,3.55vw,14px);min-width:0}
 .review-empty{display:block;padding:16px 0;color:inherit;opacity:.8}
+#stream .inference .hero>.label{padding:5px 12px;border-radius:20px;background:#9681dd24;color:#d8caff;letter-spacing:1.5px}
+[data-theme=light] #stream .inference .hero>.label{color:#614397}
+#stream .inference .passage{padding:14px;background:#819fbd12;border:1px solid #849ebb38;border-radius:18px;line-height:1.65}
+#stream .inference .controls{gap:8px;margin-bottom:0}
+#stream .inference .option{justify-content:center;font-weight:600}
+#stream .inference .link{min-height:40px;font-size:14px}
+#stream .inference .answer-key{color:var(--mint);border:1px solid #64bcad55;background:#57bcad14;border-radius:14px;padding:10px}
+#stream .inference .controls:has(.answer-key){gap:12px}
+@media(max-height:720px){#stream .inference .passage{font-size:21px;padding:10px;line-height:1.45}#stream .inference h3{font-size:16px}#stream .inference .controls{gap:5px}}
+.retention-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:10px 0}
+.retention-strip>div{padding:13px 5px;border-radius:15px;text-align:center;background:#58baab1a;border:1px solid #54a69544}
+.retention-strip b{display:block;font-size:24px;color:var(--mint);font-variant-numeric:tabular-nums}
+.word-progress{padding:10px 12px;margin:8px 0;background:#55ac9d16;border-radius:14px}
+.word-progress summary{cursor:pointer;color:var(--mint);font-size:15px;font-weight:650}
+.word-progress>div{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #849ebb38;padding:9px 0;margin-top:4px}
+.scheduled-review::before{content:'Review · '}

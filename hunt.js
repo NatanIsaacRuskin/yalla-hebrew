@@ -1,7 +1,6 @@
 import {neighborhood} from './neighborhood.js'
-import {shuffled} from './review.js'
 
-// Each scene contains both offered fragments. Only one resolves the ambiguity.
+// Legacy passages are now part of From context.
 const originals=[
  ['sha-khen.neighbor','אני גר בקומה שלוש. דני גר בדירה לידי. הוא שכן שלי.','שכן','neighbor','roommate','cousin','בדירה לידי','בקומה שלוש','He lives in the apartment next door. A roommate would share yours.'],
  ['shu-taf.roommate','אני בתל אביב עם שותף. יש לנו שני חדרי שינה ואנחנו חולקים מטבח אחד.','שותף','roommate','landlord','neighbor','חולקים מטבח אחד','בתל אביב','They share one kitchen in the same home.'],
@@ -18,36 +17,6 @@ const originals=[
  ['ma-gi-a.arrive','דנה עכשיו ברכבת. היא תגיע לחיפה בשמונה ואני אחכה לה שם בתחנה.','תגיע','will arrive','will return home','will leave','אחכה לה שם בתחנה','בשמונה','Someone will be waiting at her destination.',3]
 ].map(([id,text,target,meaning,a,b,proof,other,why,level=1])=>({id,text,target,meaning,a,b,proof,other,why,level})).concat(neighborhood)
 
-export function hunt({c,hero,prompt,controls,el,btn,lookup,grade}){
- const s=scenes.find(x=>x.id===c.id)
- const label=el('div','Clue hunt · 1 / 2','label')
- const line=el('div','','passage')
- line.lang='he';line.dir='rtl'
- const [before,after]=s.text.split(s.target)
- let helped=false
- const target=el('mark',s.target)
- target.addEventListener('click',()=>{helped=true},true)
- line.append(before,target,after)
- hero.append(label,prompt)
- prompt.append(line)
- function ask(title,choices,answer){
-   controls.replaceChildren(el('h3',title))
-   if(title.startsWith('Which'))label.classList.add('evidence')
-   for(const choice of shuffled(choices))controls.append(btn(choice,()=>answer(choice),'option'))
- }
- ask('What does the highlighted word mean?',[s.meaning,s.a,s.b],guess=>{
-   label.textContent='Clue hunt · 2 / 2'
-   ask('Which part gives it away?',[s.proof,s.other],proof=>{
-     const ok=guess===s.meaning&&proof===s.proof
-     line.classList.toggle('solved',ok)
-     grade(ok&&!helped,helped)
-     label.textContent=ok?(helped?'Solved with help':'Solved'):'Review the clues'
-     controls.replaceChildren(btn(s.target+' · '+s.meaning,()=>lookup(s.target,c,{e:s.meaning},c),'answer-key'),
-       el('b',s.proof,'he'),el('div',s.why),el('small',c.he+' · '+c.root))
-     if(!ok)controls.append(el('small','Your picks · '+guess+' · '+proof))
-   })
- })
-}
 const cases=`
 ro-tse.want|רוצה|want|sell|make|אני במסעדה. אני לא רעב, אבל אני צמא. אני רוצה רק מים.|אני צמא|אני במסעדה|Thirst explains the request for water.|I’m at a restaurant. I’m not hungry, but I’m thirsty. I only want water.|אני ___ עוד קפה בבקשה.|I want another coffee, please.
 yesh.there|יש|there is|there isn’t|where is|אנחנו בבית. יש חלב במקרר. אני רואה שם שני בקבוקים.|שני בקבוקים|אנחנו בבית|Two bottles confirm the milk is there.|We’re home. There’s milk in the fridge. I see two bottles there.|___ פה מקום אחד.|There is one spot here.

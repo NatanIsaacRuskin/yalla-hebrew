@@ -1,4 +1,6 @@
-import {cases} from './hunt.js'
+import {dailyScenes} from './daily-scenes.js'
+import {shuffled} from './review.js'
+import {cases,scenes} from './hunt.js'
 import {neighborhood} from './neighborhood.js'
 // Only the story and inflected target are visible until the learner commits.
 export const passages=[
@@ -17,33 +19,62 @@ export const passages=[
  [3,'ma-gi-a.arrive','הרכבת יוצאת מחיפה בשמונה. היא תגיע לתל אביב בתשע. אני אחכה לך בתחנה.','תגיע','will arrive','One time is for departure and the other is for reaching the destination.','The train leaves Haifa at eight. It will arrive in Tel Aviv at nine. I’ll wait for you at the station.']
 ].map(([level,id,text,target,meaning,clue,translation],i)=>({audio:[4,7,11,12].includes(i)?null:"audio/he/"+i+".mp3",level,id,text,target,meaning,clue,translation})).concat(neighborhood,cases)
 
-export function contextCard({item,c,hero,prompt,controls,el,btn,lookup,grade}){
- const text=el('div','','passage')
- text.dir='rtl';text.lang='he'
+export function contextCard({item,c,hero,prompt,controls,el,btn,lookup,grade,state,save}){
+ const line=el('div','','passage')
+ line.dir='rtl';line.lang='he'
  const [before,after]=item.text.split(item.target)
- text.append(before,el('mark',item.target),after)
- hero.append(el('div','From context','label'),prompt)
- let helped=false
- text.querySelector('mark').addEventListener('click',()=>helped=true,true)
- prompt.append(text)
- const input=el('input')
- input.placeholder='Your guess in English (optional)'
- input.maxLength=100
- input.autocomplete='off'
- input.spellcheck=false
+ const mark=el('mark',item.target)
+ let helped=false,done=false
+ mark.addEventListener('click',()=>helped=true,true)
+ line.append(before,mark,after)
+ const label=el('div','From context','label')
+ hero.append(label,prompt)
+ prompt.append(line)
+ const key=()=>btn(item.target+' · '+item.meaning,()=>lookup(item.target,c,{e:item.meaning},c),'answer-key')
+ function finish(right,guess){
+   if(done)return
+   done=true
+   label.textContent=helped?'With help':right?'Correct':'Review'
+   line.classList.toggle('solved',right)
+   controls.replaceChildren(key())
+   if(guess&&!right)controls.append(el('small','You chose “'+guess+'”'))
+   const translation=item.translation||item.why||item.clue
+   if(translation)controls.append(el('div',translation))
+   controls.append(el('small',[c.he,c.root].filter(Boolean).join(' · ')))
+   grade(right&&!helped,helped)
+ }
  const reveal=btn('Reveal meaning',()=>{
-   controls.replaceChildren()
-   if(input.value.trim())controls.append(el('small','Your guess · '+input.value.trim()))
-   controls.append(btn(item.target+' · '+item.meaning,()=>lookup(item.target,c,{e:item.meaning},c),'answer-key'),el('small',item.clue))
-   const rate=right=>{
-     grade(right&&!helped,helped)
-     controls.replaceChildren(btn(c.he+' · '+c.en,()=>lookup(c.he,c,{e:c.en,t:c.tr},c),'answer-key'),el('small',c.root),el('div',item.translation),el('b',helped?'With help · Try again later':right?'✓ Correct':'Back for another try',right?'good':'miss'))
-   }
+   revealed=true
    const row=el('div','','row')
-   row.append(btn('Missed it',()=>rate(false)),btn(helped?'With help':'Got it',()=>rate(true),'action'))
-   controls.append(row)
- },'action')
- controls.append(el('h3','What does the highlighted word mean?'),input,reveal)
+   row.append(btn('Missed it',()=>finish(false)),btn(helped?'With help':'Got it',()=>finish(true),'action'))
+   const guess=controls.querySelector('input')?.value.trim()
+   controls.replaceChildren(key(),row)
+   if(guess)controls.prepend(el('small','Your guess · '+guess))
+ },'link')
+ let rendered,revealed=false
+ function render(){
+   const hidden=state.hideContextChoices
+   rendered=hidden
+   const toggle=btn(hidden?'Show choices':'Guess without choices',()=>{
+     state.hideContextChoices=!hidden
+     save();render()
+   },'link')
+   controls.replaceChildren(el('h3','What does the highlighted word mean?'))
+   if(hidden){
+     const input=el('input')
+     input.placeholder='Guess in English or say it aloud'
+     input.autocomplete='off';input.maxLength=100
+     input.onkeydown=e=>{if(e.key==='Enter')reveal.click()}
+     reveal.className='action'
+     controls.append(input,reveal)
+   }else{
+     for(const choice of shuffled([item.meaning,item.a,item.b]))
+       controls.append(btn(choice,()=>finish(choice===item.meaning,choice),'option'))
+   }
+   controls.append(toggle)
+ }
+ render()
+ return ()=>{if(!done&&!revealed&&rendered!==state.hideContextChoices)render()}
 }
 
 // Present-tense examples pair inference with a different sentence for recall.
@@ -69,3 +100,37 @@ const links=[
 for(const [id,text,target,meaning,clue,translation,line,gloss] of links){
  passages.push({level:1,id,text,target,meaning,clue,translation,transfer:[line,gloss]})
 }
+
+passages.push(...dailyScenes)
+// Only passages with a second sentence participate in gap-fill drills.
+export const contexts=[...passages,...scenes.filter(s=>!passages.some(p=>p.text===s.text))]
+
+// Alternatives for the original open-response exercises.
+const alternatives={
+ שותה:['spill','pour'],חלב:['juice','tea'],לוקח:['leave','lose'],המלצר:['the driver','the doctor'],
+ במים:['with milk','with coffee'],צריך:['offer','refuse'],מצאנו:['we lost','we sold'],
+ חיפשתי:['I hid','I gave away'],שכחתי:['I broke','I bought'],חיכיתי:['I drove','I arrived'],
+ שילמתי:['I cooked','I ordered'],ואקנה:['and I’ll bake','and I’ll sell'],תגיע:['will leave','will wait'],
+ גם:['only','never'],אבל:['because','before'],כי:['although','until'],או:['without','after'],
+ אם:['until','without'],אז:['but','before'],בלי:['with','after'],כמו:['against','without'],
+ אפילו:['except','only'],בגלל:['despite','without'],לכן:['although','before'],בשביל:['from','before'],
+ כדי:['instead of','after'],לפני:['after','during'],אחרי:['before','until'],עד:['from','after'],תמיד:['rarely','never']
+}
+for(const item of contexts)if(!item.a)[item.a,item.b]=alternatives[item.target]
+
+const translations={
+ 'sha-khen.neighbor':'I live on the third floor. Dani lives in the apartment next door. He’s my neighbor.',
+ 'shu-taf.roommate':'I’m in Tel Aviv with a roommate. We have two bedrooms and share one kitchen.',
+ 'khesh-bon.bill':'We’re at a restaurant by the sea. I ask for the bill to see how much to pay.',
+ 'taf-rit.menu':'We’re at a café. I open the menu to decide what to eat.',
+ 'sho-me-a.hear':'I’m at home with my eyes closed. I hear music from the street.',
+ 'ko-tev.write':'I’m sitting next to Dana. I’m writing her a note with pen and paper.',
+ 'ro-fe.doctor':'I have a fever. I go to a doctor on Dizengoff Street and he checks my throat.',
+ 'bli.without':'I order coffee without sugar. I like bitter coffee and don’t want anything sweet.',
+ 'mas-pik.enough':'There are four of us at the beach. There are four chairs, one for each of us. That’s enough.',
+ 'mit-ka-sher.call':'I’m at the stop. I call Dana, her phone rings and she answers.',
+ 'mo-tse.find':'Yesterday we looked for the keys at the beach. In the end we found them in the bag and now we can open the door.',
+ 'sho-khe-akh.forget':'Yesterday I was at the store. I forgot my wallet at home and couldn’t pay.',
+ 'ma-gi-a.arrive':'Dana is on the train now. She’ll arrive in Haifa at eight and I’ll wait for her at the station.'
+}
+for(const item of contexts)item.translation??=translations[item.id]

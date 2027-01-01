@@ -1,7 +1,7 @@
 // A failed attempt alone isn't evidence that a learner can use the word.
 export function studied(c,state,locked){
  return !!(locked(c)||state.recalls?.[c.id]||state.production[c.id]?.reps||
-   state.reviews[c.id]?.reps||state.sentences[c.id]?.reps||state.dictation[c.id]?.reps)
+   state.reviews[c.id]?.reps||state.inference?.[c.id]?.reps||state.sentences[c.id]?.reps||state.dictation[c.id]?.reps)
 }
 export function closestTexts(items,text,known){
  const score=item=>{

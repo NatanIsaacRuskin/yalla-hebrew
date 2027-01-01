@@ -26,33 +26,33 @@ const cues={
 }
 const clips=await fetch('data/audio.json').then(r=>r.json())
 const targets={
- 80052:'חייכה|smiled|הקשישה|the elderly woman',
- 80053:'הזקנה|the old woman|הנכדה|the granddaughter',
- 80055:'להיכנס|to enter|קטין|a minor',
+ 80052:'חייכה|smiled|הקשישה|the elderly woman|נכדתה|her granddaughter',
+ 80053:'הזקנה|the old woman|הנכדה|the granddaughter|חייכה|smiled',
+ 80055:'להיכנס|to enter|קטין|a minor|משום|because',
  230489:'משחק|plays|בחוץ|outside',
- 230507:'לעזור|to help|לנקות|to clean',
- 230559:'מיד|immediately|קורה|happens',
- 230565:'נתן|gave|הכינוי|the nickname',
- 230595:'חייב|must|הכללים|the rules',
- 230596:'לדעת|to know|כאן|here',
- 230666:'מקשיב|listens|שלו|his',
- 230667:'הילדים|the children|כשעברת|when you moved',
+ 230507:'לעזור|to help|לנקות|to clean|חדרו|his room',
+ 230559:'מיד|immediately|קורה|happens|תודיע|let someone know',
+ 230565:'נתן|gave|הכינוי|the nickname|שלך|your',
+ 230595:'חייב|must|הכללים|the rules|לפעול|to act',
+ 230596:'לדעת|to know|כאן|here|רוצה|want',
+ 230666:'מקשיב|listens|שלו|his|לאייפוד|to the iPod',
+ 230667:'הילדים|the children|כשעברת|when you moved|לבוסטון|to Boston',
  238618:'יש|has|סוד|secret',
  238619:'חברה|girlfriend|חמודה|cute',
- 238620:'סלח|excuse (masculine)|יודע|know (masculine)',
- 238621:'סלחי|excuse (feminine)|יודעת|know (feminine)',
- 238622:'לאכול|to eat|קר|cold',
- 238623:'לשחק|to play|איתך|with you',
- 238677:'מאזין|listens|שלו|his',
- 238678:'חוזרים|getting back|השני|the other'
+ 238620:'סלח|excuse (masculine)|יודע|know (masculine)|השעה|the time',
+ 238621:'סלחי|excuse (feminine)|יודעת|know (feminine)|השעה|the time',
+ 238622:'לאכול|to eat|קר|cold|חם|hot',
+ 238623:'לשחק|to play|איתך|with you|רוצה|want',
+ 238677:'מאזין|listens|שלו|his|לאייפוד|to the iPod',
+ 238678:'חוזרים|getting back|השני|the other|אחד|one'
 }
 export const gaps=clips.flatMap(clip=>{
  const [level,translation]=cues[clip.id]
  const words=targets[clip.id].split('|')
- return [0,2].map(i=>({
+ return words.flatMap((word,i)=>i%2?[]:[{
    id:'audio/'+clip.id+'/'+i,level,translation,text:clip.he,target:words[i],meaning:words[i+1],
    audio:'audio/'+clip.id+'.mp3',human:true
- }))
+ }])
 })
 const comprehension=[
  ['What is left in the glass?','Nothing','A little water','Milk'],
@@ -68,6 +68,27 @@ const comprehension=[
 const extended=passages.filter(p=>p.audio).map((p,i)=>({
  id:'scene/'+p.id,he:p.text,audio:p.audio,cue:[p.level,p.translation,...comprehension[i]]
 }))
+const details={
+ 80052:['How are the two people related?','Grandmother and granddaughter','Mother and daughter','Two sisters'],
+ 80053:['Who smiled first in the sentence?','The older woman','The granddaughter','A neighbor'],
+ 80055:['What is the listener trying to do?','Go inside','Leave the building','Pay the bill'],
+ 230489:['What is Tom doing?','Playing','Eating','Sleeping'],
+ 230507:['Whose room needs cleaning?','Tom’s','The speaker’s','A friend’s kitchen'],
+ 230559:['What should trigger the update?','Something happens','A week passes','The speaker calls first'],
+ 230565:['Which detail is missing?','Who chose the name','How old the listener is','Where they live'],
+ 230595:['Which best describes the tone?','An obligation','An invitation','A guess'],
+ 230596:['Where does the speaker mean?','Here','On the way home','In another city'],
+ 230666:['Whose iPod is it?','Tom’s','The speaker’s','A friend’s'],
+ 230667:['When are the children’s ages relevant?','At the move to Boston','At the start of school','Right now'],
+ 238618:['Who has the secret?','Tom','The speaker','Tom’s sister'],
+ 238619:['How is she described?','Cute','Tired','Busy'],
+ 238620:['Who is being addressed?','One man','One woman','A group'],
+ 238621:['What information is requested?','The time','An address','A price'],
+ 238622:['What does the speaker want to do?','Eat','Go swimming','Sleep'],
+ 238623:['When does the speaker want to play?','No day is fixed','Tonight','Saturday morning'],
+ 238677:['What is Tom doing?','Listening','Reading','Writing'],
+ 238678:['Who might reunite?','Tom and the listener','Tom and the speaker','Two neighbors']
+}
 const tracks=[...clips,...extended]
 const history=[]
 let playing
@@ -84,7 +105,8 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
  const clip=choose(candidates,history,{}, {},memory)
  history.push(clip.id)
  if(history.length>tracks.length)history.shift()
- const [,english,question,...choices]=clip.cue||cues[clip.id]
+ const [,english,...original]=clip.cue||cues[clip.id]
+ const [question,...choices]=details[clip.id]&&memory[clip.id]?.last?details[clip.id]:original
  const reps=state.listening[clip.id]?.reps||0
  const label=el('div',speak?'Speak back · Self check':reps>=2?'Listening · Retell':reps?'Listening · Recall':'Listening · Hebrew','label')
  hero.append(label,prompt)
