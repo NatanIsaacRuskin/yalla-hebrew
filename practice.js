@@ -53,11 +53,13 @@ export function exercise({type,slide,hero,prompt,controls,el,btn,item,c,detail,g
    prompt.append(text)
    if(!audio)prompt.append(el('p',gloss))
    else{
+     let revealed=false
      const hintButton=btn('Read along',()=>{
        if(finished)return
        assisted=true
-       text.textContent=text.textContent===line?item.text:line
-       hintButton.textContent=text.textContent===line?'Read along':'Hide text'
+       revealed=!revealed
+       text.textContent=revealed?item.text:line
+       hintButton.textContent=revealed?'Hide text':'Read along'
      },'link')
      result.append(hintButton)
    }

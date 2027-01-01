@@ -30,18 +30,21 @@ installExtra(extras,dictionary)
 export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel,state,save,counters,cards,data,progress,stars,doc,start,stream,button,show,labels,mix}){
  const hooks=data.hooks||{}
  const pronunciation=button('?','inspect',()=>{
-   setReading(document.documentElement.dataset.reading==='always'?'tap':'always')
+   const mode=document.documentElement.dataset.reading
+   setReading(mode==='always'?'tap':mode==='niqqud'?'always':'niqqud')
  })
  $('header').insertBefore(pronunciation,$('#stats'))
  function setReading(mode=state.reading||'tap'){
    document.documentElement.dataset.reading=mode
-   pronunciation.setAttribute('aria-pressed',mode==='always')
-   pronunciation.setAttribute('aria-label',mode==='always'?'Hide transliteration':'Show transliteration')
+   pronunciation.setAttribute('aria-pressed',mode==='always'||mode==='niqqud')
+   pronunciation.title=mode==='always'?'Hide reading hints':mode==='niqqud'?'Show transliteration':'Show niqqud'
+   pronunciation.setAttribute('aria-label',pronunciation.title)
+   for(const root of [stream,page])renderReadingText(root)
    if(mode==='always')annotate()
  }
  state.recalls??={}
  const award=()=>{save();counters()}
- const index=new Map(),sounds=new Map()
+ const index=new Map(),sounds=new Map(),pointed=new Map()
  const relatives=new Map(trees.flatMap(f=>f.nodes.map(n=>[n.he,n])))
  for(const c of cards){
    const table=el('div')
@@ -49,9 +52,11 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    for(const form of table.querySelectorAll('.he')){
      const key=clean(form.textContent)
      if(!index.has(key))index.set(key,c)
+     if(!pointed.has(key))pointed.set(key,form.textContent)
      const sound=form.parentElement.querySelector('.tr')?.textContent
      if(sound&&!sounds.has(key))sounds.set(key,sound)
    }
+   pointed.set(clean(c.he),c.he)
    sounds.set(clean(c.he),c.tr)
  }
  for(const c of cards){
@@ -64,6 +69,30 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    if(!storyIndex.has(key))storyIndex.set(key,resolveWord(key,index,dictionary,glossary).card)
    const c=storyIndex.get(key)
    return !!(c&&(locked(c)||state.reviews[c.id]?.reps||state.production[c.id]?.reps||state.sentences[c.id]?.reps))
+ }
+ // Keep the source spelling on each text node. Reading help must never
+ // rewrite answer values or replace buttons and their event handlers.
+ const originals=new WeakMap()
+ const vowels=/[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/u
+ const plain=s=>s.replace(/[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7]/gu,'')
+ function markWord(word){
+   if(vowels.test(word))return word
+   const candidate=resolveWord(word,index,dictionary,glossary).word?.p||pointed.get(word)
+   return candidate&&plain(candidate)===word?candidate:word
+ }
+ function renderReadingText(root){
+   if(!root.isConnected)return
+   const mode=document.documentElement.dataset.reading
+   function render(n){
+     if(!/[א-ת]/.test(n.data)||n.parentElement?.closest('input,textarea,select,[contenteditable=true],.tr,.tf'))return
+     const source=originals.get(n)??n.data
+     const value=mode==='niqqud'||mode==='always'
+       ?source.replace(/[א-ת][א-ת֑-ׇ]*/gu,markWord):plain(source)
+     if(value!==n.data){originals.set(n,source);n.data=value}
+   }
+   if(root.nodeType===3)return render(root)
+   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT)
+   while(walker.nextNode())render(walker.currentNode)
  }
  function annotate(){
    const selector='.token,.reading button,.branch,.anchor,.big,.pairs [lang=he],.option [lang=he],.tiles .tile,.tile.he,.option'
@@ -79,8 +108,10 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      else delete node.dataset.sound
    }
  }
+ enableWords([stream,page],lookup)
  let pending=false
- const reader=new MutationObserver(()=>{
+ const reader=new MutationObserver(records=>{
+   for(const r of records)for(const node of r.addedNodes)renderReadingText(node)
    if(document.documentElement.dataset.reading!=='always'||pending)return
    pending=true
    queueMicrotask(()=>{pending=false;annotate()})
@@ -89,7 +120,6 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
  setReading()
  let preview
  function close(){preview=null;sheet.classList.remove('quick');sheet.hidden=true;content.replaceChildren()}
- enableWords([stream,page],lookup)
  for(const root of [stream,page])choiceLookup(root,lookup)
  stream.addEventListener('scroll',()=>{if(preview)close()})
  document.addEventListener('click',e=>{
@@ -329,7 +359,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    function renderReading(){
      readings.replaceChildren()
      for(const [value,text] of [['tap','On tap'],['always','Always'],['off','Off']]){
-       const selected=document.documentElement.dataset.reading===value
+       const selected=(state.reading||'tap')===value
        const control=btn(text,()=>{
          state.reading=value;save();setReading();renderReading()
        },selected?'on':'link')
@@ -338,7 +368,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      }
    }
    renderReading()
-   page.append(el('h3','Transliteration'),readings,el('p','Tap ? for pronunciation. Tap a Hebrew word for its meaning, then tap again for forms and Ask AI. Hold a Hebrew answer choice to look it up.'),el('h3','Question types'))
+   page.append(el('h3','Transliteration'),readings,el('p','Tap ? once for niqqud, twice for transliteration and again for plain Hebrew. Each new card starts with your saved setting. Tap a Hebrew word for its meaning, then tap again for forms and Ask AI. Hold a Hebrew answer choice to look it up.'),el('h3','Question types'))
    const choices=[...new Set(mix)]
    const active=new Set(state.types||choices.filter(t=>!['listen','dictation','speak'].includes(t)))
    function redraw(){
@@ -790,5 +820,5 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    }else return false
    return true
  }
- return {trackRecall,familiar,focusCard,learningCard,open,reset,attach,lookup,award,afterMatch}
+ return {setReading,trackRecall,familiar,focusCard,learningCard,open,reset,attach,lookup,award,afterMatch}
 }

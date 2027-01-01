@@ -63,8 +63,7 @@ button:disabled{cursor:default}
 .reading-options{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #3e526a;border-radius:14px;padding:3px}
 .reading-options .on{background:#19534b;border-radius:11px}
 .details .tr{display:block;font-size:15px}
-[data-reading=tap] #stream .tr:not(.pronounced .tr),
-[data-reading=tap] #page :is(.tr,.tf),
+html:not([data-reading=always]) :is(#stream,#page) :is(.tr,.tf),
 [data-reading=off] :is(.tr,.tf){display:none}
 [data-reading=tap] .prompt:not(.pronounced) h1 .token{text-decoration:underline dotted #9eb9cc77;text-decoration-thickness:2px;text-underline-offset:9px}
 .miss{color:#ff9ca8}
@@ -214,7 +213,8 @@ nav button.active::before{content:"";position:absolute;top:0;left:32%;right:32%;
 #stream [data-game=meaning] .next{min-height:44px;margin-bottom:1dvh}
 @media(min-height:740px){
  #stream [data-game=meaning] .option{min-height:7.1dvh}
- [data-reading=tap] [data-game=meaning] .prompt:not(.pronounced)::after{content:'Tap ? for pronunciation';display:block;margin-top:18px;color:#bdcddd;font-size:13px}
+ html:not([data-reading=always]) [data-game=meaning] .prompt::after{content:'Tap ? for niqqud';display:block;margin-top:18px;color:#bdcddd;font-size:13px}
+ [data-reading=niqqud] [data-game=meaning] .prompt:not(.pronounced)::after{content:'Tap ? for transliteration'}
 }
 .release{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #263a51;padding:4px 0 12px}
 .release small{display:block;font-size:12px}
@@ -275,12 +275,15 @@ main.typing .songs .companion:has(input[type=url]) > .tile{display:none}
 .token{padding:0;background:none}
 
 header .inspect{position:relative;inset:auto;margin-left:auto;margin-right:14px;flex:none}
+header .inspect::before{content:'';position:absolute;inset:-7px}
+[data-reading=niqqud] header .inspect[aria-pressed=true]{background:#ffcd83;border-color:#ffcd83}
 header .inspect[aria-pressed=true]{background:var(--mint);color:var(--paper,#092a24)}
 [data-reading=always] [data-sound]::after{content:attr(data-sound);display:block;direction:ltr;unicode-bidi:isolate;font:500 13px/1.25 system-ui;color:inherit;opacity:.85;white-space:normal}
 [data-reading=always] .token[data-sound]{display:inline-block;vertical-align:middle}
 [data-reading=always] .passage .token[data-sound]{margin-block:3px}
 [data-reading=always] .token[data-sound]::after{white-space:nowrap}
 html[data-theme] header .inspect[aria-pressed=true]{color:var(--paper,#092a24)}
+html[data-theme][data-reading=niqqud] header .inspect{color:#382007}
 :is(.option,.branch,.tile.he,.pairs .tile,.tiles .tile){-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .story-save{margin-top:8px;min-height:40px;color:var(--mint)}
 .story-review .prompt h2{font:700 40px Arial;margin:8px auto}

@@ -35,11 +35,11 @@ export function enableWords(roots,lookup){
 }
 
 const extra={
- ביפו:{e:'in Jaffa',t:'be-ya-FO',parts:'ב־ (in) + יפו (Jaffa)'},
- יפו:{e:'Jaffa',t:'ya-FO'},
- הבית:{e:'the house, the home',t:'ha-BA-yit',parts:'ה־ (the) + בית (house)',base:'בית'},
- ואני:{e:'and I',t:'va-a-NI',parts:'ו־ (and) + אני (I)',base:'אני'},
- אליו:{e:'to him, to it',t:'e-LAV',parts:'אל (toward) + masculine singular suffix'}
+ ביפו:{p:'בְּיָפוֹ',e:'in Jaffa',t:'be-ya-FO',parts:'ב־ (in) + יפו (Jaffa)'},
+ יפו:{p:'יָפוֹ',e:'Jaffa',t:'ya-FO'},
+ הבית:{p:'הַבַּיִת',e:'the house, the home',t:'ha-BA-yit',parts:'ה־ (the) + בית (house)',base:'בית'},
+ ואני:{p:'וַאֲנִי',e:'and I',t:'va-a-NI',parts:'ו־ (and) + אני (I)',base:'אני'},
+ אליו:{p:'אֵלָיו',e:'to him, to it',t:'e-LAV',parts:'אל (toward) + masculine singular suffix'}
 }
 const prefix={ו:'and',ה:'the',ב:'in',ל:'to',מ:'from',ש:'that',כ:'like'}
 export function resolveWord(key,index,dictionary,glossary,hint){

@@ -467,6 +467,7 @@ function scroll(){
  if(!target||target===current)return
  current.leave?.()
  current=target
+ if(document.documentElement.dataset.reading!==(state.reading||'tap'))ui.setReading()
  current.updateMark?.()
  current.activate?.()
  lastIndex=index
