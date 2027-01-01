@@ -86,7 +86,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    function render(n){
      if(!/[א-ת]/.test(n.data)||n.parentElement?.closest('input,textarea,select,[contenteditable=true],.tr,.tf'))return
      const source=originals.get(n)??n.data
-     const value=mode==='niqqud'||mode==='always'
+     const value=mode==='niqqud'||mode==='always'||n.parentElement.closest('[data-game=verb]')
        ?source.replace(/[א-ת][א-ת֑-ׇ]*/gu,markWord):plain(source)
      if(value!==n.data){originals.set(n,source);n.data=value}
    }
@@ -99,7 +99,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    for(const node of (page.hidden?stream:page).querySelectorAll(selector)){
      if(node.closest('h1')||node.querySelector('[lang=he]')||!/[א-ת]/.test(node.textContent))continue
      const text=node.textContent.trim()
-     const sound=relatives.get(text)?.tr||text.split(/\s+/).map(w=>{
+     const sound=node.dataset.formSound||relatives.get(text)?.tr||text.split(/\s+/).map(w=>{
        const k=clean(w)
        if(!k)return ''
        return resolveWord(k,index,dictionary,glossary).word?.t||sounds.get(k)||'…'
@@ -264,7 +264,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    const list=sets.filter(g=>g.level===selected)
    screen('Learn','Level '+activeLevel())
    const tools=el('div','','learn-tools')
-   tools.append(btn('Due reviews · '+dueCards().length,()=>start('due')),btn('Grammar',grammar),btn('Root trees',()=>start('feed','roots')),btn('Conjugation',()=>start('feed','verb')))
+   tools.append(btn('Due reviews · '+dueCards().length,()=>start('due')),btn('Grammar',()=>grammar(selected)),btn('Root trees',()=>start('feed','roots')),btn('Conjugation',()=>start('feed','verb')))
    page.append(tools,btn('Extra vocabulary  ›',()=>start('extras'),'link'))
    const menu=el('details','','panel')
    menu.append(el('summary','Browse root families'))
@@ -314,14 +314,14 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    if(!bag.length)bag=shuffled(group.words.filter(c=>!mastered(c)))
    screen(group.title,'Recall')
    if(!bag.length){
-     page.append(el('h2','Set mastered!'),el('p','Three correct recalls in a row for every word.'),
+     page.append(el('h2','Set complete!'),el('p','You recalled each word three times in a row. They’ll come back for spaced review.'),
       btn('Next set',()=>study(sets.slice(sets.indexOf(group)+1).find(ready)||sets.find(ready)),'action'),
       btn('Practice again',()=>{for(const c of group.words)state.recalls[c.id]=0;save();recall(true)}))
      return
    }
    const c=bag.pop()
    const panel=el('div','','panel center')
-   panel.append(el('small',count(group)+' mastered · '+(state.recalls[c.id]||0)+' / 3 for this word'),el('h2',c.en),el('p','Say or think the Hebrew first.'))
+   panel.append(el('small',count(group)+' complete · '+(state.recalls[c.id]||0)+' / 3 for this word'),el('h2',c.en),el('p','Say or think the Hebrew first.'))
    const reveal=btn('Reveal Hebrew',()=>{
      reveal.remove()
      panel.append(btn(c.he,()=>openWord(c),'big'),el('p',c.tr,'tr'),el('p',c.root),el('p',hooks[c.key]||c.hook))
@@ -665,16 +665,20 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    controls.append(readButton)
    return slide
  }
- function grammar(id,fromFeed=false){
+ function grammar(id,fromFeed=false,fromTemple=false){
+   const browse=level=>grammar(level,false,fromTemple)
+   const back=()=>fromTemple?btn('← Temple',()=>start('temple'),'link'):btn('← Learn',()=>start('sets',selected),'link')
    let selected=typeof id==='number'?id:activeLevel()
    if(typeof id!=='string')id=null
    screen('Grammar','Lessons')
    const lessons=lessonsAt(course,activeLevel())
    const preview=nextReading()
-   if(id&&preview?.id===id&&!lessons.some(l=>l.id===id))lessons.push(preview)
+   const intro=path[activeLevel()]?.lessons[0]
+   if(id&&activeLevel()<3&&id===intro&&(preview?.id===id||state.read?.[id]))lessons.push(lessonsAt(course,activeLevel()+1).find(l=>l.id===id))
    function lesson(l){
      screen(l.title,l.unit)
-     page.append(btn('← Lessons',()=>grammar(Math.min(l.level,activeLevel())),'link'))
+     page.append(btn('← Lessons',()=>browse(Math.min(l.level,activeLevel())),'link'))
+     if(!fromFeed)page.append(back())
      if(fromFeed)page.append(btn('Back to feed',()=>{page.hidden=true;stream.hidden=false},'link'))
      for(const text of l.blocks){
        const b=el('div','','rule')
@@ -713,7 +717,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      }
      practice.append(btn('Try '+questions.length+' questions',()=>question(0)))
      ask(page,l.title+' '+l.blocks.filter(t=>!t.startsWith('<')).join(' ').slice(0,800))
-     page.append(practice,btn(fromFeed?'Mark read & return to feed':'Next lesson →',()=>{
+     page.append(practice,btn(fromFeed?'Mark read & return to feed':l.level>selected?'Mark read & return to Temple':'Mark read & continue →',()=>{
        state.read={...state.read,[l.id]:true};save();counters()
        if(fromFeed){page.hidden=true;stream.hidden=false;fromFeed();return}
        if(l.level>selected)return start('temple')
@@ -723,7 +727,8 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      },'action'))
    }
    if(id)return lesson(lessons.find(l=>l.id===id))
-   levels(selected,grammar)
+   page.append(back())
+   levels(selected,browse)
    let unit
    for(const l of lessons.filter(l=>l.level===selected)){
      if(unit!==l.unit){unit=l.unit;page.append(el('h3',unit))}
@@ -735,13 +740,13 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    if(mode==='journey')journey({state,cards,openWord,page,el,btn,start,screen})
    else if(mode==='extras')extraMenu({words:extras,state,activeLevel,screen,page,el,btn,lookup,start})
    else if(mode==='sets')groups(target)
-   else if(mode==='grammar')grammar(target)
+   else if(mode==='grammar')grammar(target,false,true)
    else if(mode==='temple'){
-     screen('The Temple','Your Hebrew journey')
+     screen('Your Temple','Learning path')
      temple(page,state,cards,locked,sets,course,start)
      const progress=el('div')
      progress.append(btn('Word review  ›',()=>start('journey'),'action'),questsPanel(state,el))
-     page.querySelector('.goals').after(progress)
+     page.append(progress)
    }else if(mode==='more'){
      screen('Profile','Your Hebrew')
      page.append(releaseInfo(el,btn),btn('My Hebrew · Word review',()=>start('journey'),'list'))

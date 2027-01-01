@@ -277,6 +277,7 @@ slide.nextElementSibling?.scrollIntoView({behavior:matchMedia('(prefers-reduced-
      })
      b.value=v
      b.innerHTML='<i>'+'ABCD'[i]+'</i><span '+(he?'lang="he" dir="rtl"':'')+'>'+v+'</span>'
+     if(he&&c.formSounds?.get(v))b.lastChild.dataset.formSound=c.formSounds.get(v)
      return b
    })
    controls.append(...buttons)
@@ -498,10 +499,16 @@ function weaknesses(){
    .sort((a,b)=>track(b.type)[b.card.id].misses-track(a.type)[a.card.id].misses)
    .filter(t=>!seen.has(t.card.id)&&seen.add(t.card.id)).slice(0,5)
 }
+const learnBack=button('← Learn','link',()=>start('sets'))
+const logo=document.querySelector('header strong')
 function start(which,target){
+ const drill=which==='due'||(which==='feed'&&['roots','verb'].includes(target))
+ logo.hidden=drill
+ if(drill)logo.after(learnBack)
+ else learnBack.remove()
  sessionType=which==="feed"?target:null
  mode=which
- document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.mode===(mode==='grammar'?'more':mode)))
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.mode===(mode==='grammar'?'sets':mode)))
  current=null
  for(const child of stream.children)child.dispose?.()
  ui.reset()

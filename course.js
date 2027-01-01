@@ -77,6 +77,9 @@ export function prepare(cards){
    if(c.forms){
      const box=document.createElement('div')
      box.innerHTML=c.table
+     c.formSounds=new Map([...box.querySelectorAll('.form')].map(row=>[
+       row.querySelector('.he')?.textContent,row.querySelector('.tr')?.textContent
+     ]))
      c.present=[...box.querySelectorAll('.forms:first-child .he')].map(n=>n.textContent)
    }
  }

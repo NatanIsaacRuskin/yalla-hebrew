@@ -1,89 +1,120 @@
-import {stories} from './stories.js'
-import {curriculum,topics,path,checkpoint} from './course.js'
+import {curriculum,path,checkpoint} from './course.js'
+
+const highlights=[
+ 'Present tense, questions, and joining ideas with “if” and “because”',
+ 'Past tense, describing feelings, and saying “that” or “who”',
+ 'Future tense, requests, numbers, and telling time',
+ 'Comparisons, “not yet,” “used to,” and “what if”',
+ 'Possession, prepositions, and longer sentences about home and health',
+ 'Street slang, formal language, and passive verbs'
+]
+function node(tag,text,cls){
+ const element=document.createElement(tag)
+ if(text)element.textContent=text
+ if(cls)element.className=cls
+ return element
+}
+function button(label,action,cls){
+ const b=node('button',label,cls)
+ b.onclick=action
+ return b
+}
 export function temple(page,state,cards,locked,sets,course,start){
- const stages=path.map(s=>s.name)
  const level=curriculum(state,sets,locked)-1
  const step=path[level],next=path[level+1]
  const {done,pending,preview,intro,groups,passed}=checkpoint(step,state,sets,locked)
  const total=groups.length+step.lessons.length+Number(!!intro)
- const earned=done+step.lessons.length-pending.length+Number(!!intro&&!!state.read?.[intro])
- const box=document.createElement('div')
- box.className='temple'
- box.innerHTML=construction(level,earned,total)+'<h2>Level '+(level+1)+' · '+stages[level]+'</h2><p>'+topics[level]+'</p><progress aria-label="Level goals" max="'+total+'" value="'+earned+'"></progress>'
- const status=document.createElement('p')
+ const read=step.lessons.length-pending.length
+ const earned=done+read+Number(!!intro&&!!state.read?.[intro])
+ const lesson=id=>course.find(l=>l.id===id).title
  const local=groups.flatMap(g=>g.words)
- status.textContent=local.filter(locked).length+' of '+local.length+' words learned in this level'
- box.append(status)
+ const box=node('section','','temple')
+ box.innerHTML=construction(level,earned,total)
+ const heading=node('div')
+ heading.append(node('h2','Level '+step.level+' · '+step.name),node('strong',step.topic),
+   node('p',local.filter(locked).length+' of '+local.length+' words learned in this level'))
+ const art=node('div')
+ art.append(box.querySelector('svg'),box.querySelector('.stone-count'))
+ box.append(art,heading)
  page.append(box)
- const goals=document.createElement('section')
- goals.className='goals'
- const heading=passed?'Course complete':next?'To unlock Level '+next.level+' · '+next.topic:'Finish the course'
- goals.innerHTML='<b>'+heading+'</b><div>'+done+' / '+groups.length+' sets · '+(step.lessons.length-pending.length)+' / '+step.lessons.length+' readings'+(intro?(state.read?.[intro]?' · Intro ✓':' · 1 intro'):'')+'</div>'
- const upcoming=groups.find(g=>!g.words.every(locked))
- const target=preview||pending[0]
- const b=document.createElement('button')
- b.className='action'
- if(upcoming&&(!target||done/groups.length<=(step.lessons.length-pending.length)/step.lessons.length)){
-   b.textContent='Study · '+upcoming.title
-   b.onclick=()=>start('sets',upcoming.id)
- }else if(target){
-   b.textContent='Read · '+course.find(l=>l.id===target).title
-   b.onclick=()=>start('grammar',target)
- }else{
-   b.textContent='Review due words'
-   b.onclick=()=>start('due')
- }
- goals.append(b)
- page.append(goals)
- const title=document.createElement('h3')
- title.textContent='Your path'
- page.append(title)
 
+ const goals=node('section','','goals next-goal')
+ const unfinished=groups.filter(g=>!g.words.every(locked))
+ const group=unfinished.find(g=>g.id===state.setId)||unfinished.find(g=>g.words.some(c=>locked(c)||state.recalls[c.id]))||unfinished[0]
+ const target=preview||pending[0]
+ const study=group&&(!target||done/groups.length<=read/step.lessons.length)
+ const nextLabel=passed?'Course complete':study?'Set '+(groups.indexOf(group)+1)+' of '+groups.length:preview?'Final reading':'Reading '+(step.lessons.indexOf(target)+1)+' of '+step.lessons.length
+ goals.append(node('small',(passed?'': 'Up next · ')+nextLabel,'road-label'))
+ if(passed){
+   goals.append(node('h3','Keep your Hebrew fresh'),button('Review due words',()=>start('due'),'action'))
+ }else if(study){
+   const remaining=group.words.filter(c=>!locked(c)).length
+   goals.append(node('h3',group.title),
+     node('p',remaining+(remaining===1?' word left':' words left')+' · Recall each in Hebrew three times in a row without hints.'),
+     button('Study this set →',()=>start('sets',group.id),'action'))
+ }else{
+   goals.append(node('h3',lesson(target)),node('p',preview?'Read this introduction to unlock Level '+next.level+'.':'Mark the lesson read at the bottom. Practice questions are optional.'),
+     button('Open reading →',()=>start('grammar',target),'action'))
+ }
+ page.append(goals)
+ const checks=node('section','','road-checks')
+ checks.append(node('h3',passed?'Level complete':next?'To unlock Level '+next.level+' · '+next.topic:'To finish Level 6'))
+ function task(text,complete,open){
+   const el=open?button('',open,'road-task'):node('div','','road-task')
+   el.append(node('b',complete?'✓':'○'),node('span',text))
+   if(open)el.append(node('strong','›'))
+   if(complete)el.classList.add('done')
+   checks.append(el)
+ }
+ task(done+' / '+groups.length+' sets completed',!group,()=>start('sets',step.level))
+ task(read+' / '+step.lessons.length+' grammar readings',!pending.length,()=>start('grammar',step.level))
+ if(intro){
+   const finished=state.read?.[intro]
+   task(lesson(intro)+(finished?' · Read':preview?' · Ready':' · After sets and readings'),finished,
+     preview||finished?()=>start('grammar',intro):null)
+ }
+ checks.append(node('small','Finish every set and reading. Quizzes, writing and daily quests are optional.'))
+ page.append(checks)
+ const route=node('section','','road')
+ route.append(node('h3','Your learning path'))
  for(const s of path){
-   const unlocked=s.level<=step.level
-   const current=s.level===step.level
-   const words=cards.filter(c=>c.level===s.level)
-   const groups=sets.filter(g=>g.level===s.level)
-   const complete=g=>g.words.every(locked)
-   const finished=groups.filter(complete).length
-   const read=s.lessons.filter(id=>state.read?.[id]).length
-   const nextLesson=s.lessons.find(id=>!state.read?.[id])
-   const upcoming=groups.find(g=>!complete(g))
-   const done=!upcoming&&!nextLesson
-   const panel=document.createElement('details')
-   panel.className='step'+(current?' current':'')
+   const unlocked=s.level<=step.level,current=s===step
+   const check=checkpoint(s,state,sets,locked)
+   const panel=node('details','','step'+(current?' current':''))
    panel.open=current
-   const label=done?'Reviewed':current?'Current':unlocked?'Unlocked':'Later'
-   panel.innerHTML='<summary><b>'+s.level+'</b><span>'+s.topic+'<small>'+s.name+' · '+label+'</small></span></summary><p>'+s.goal+'</p>'
+   const label=check.passed?'Complete':current?'You are here':unlocked?'Unlocked':s===next?'Next':'Later'
+   const summary=node('summary'),copy=node('span')
+   copy.append(node('small',s.name+' · '+label,'road-label'),node('strong',s.topic),node('small',highlights[s.level-1]))
+   summary.append(node('b',String(s.level)),copy)
+   panel.append(summary,node('p',s.goal))
    if(unlocked){
-     function link(title,stat,action){
-       const b=document.createElement('button')
-       b.className='step-link'
-       const value=document.createElement('small')
-       value.textContent=stat+' ›'
-       b.append(title,value)
-       b.onclick=action
+     const link=(title,stat,action)=>{
+       const b=button(title,action,'step-link')
+       b.append(node('small',stat+' ›'))
        panel.append(b)
      }
-     link('Word sets',finished+' / '+groups.length,()=>start('sets',s.level))
-     link('Grammar',read+' / '+s.lessons.length+' read',()=>start('grammar',s.level))
-     link('Writing',(state.writingLevels?.[s.level]||0)+' correct',()=>start('write',s.level))
-     const readings=stories.filter(story=>story.level===s.level)
-     const result=document.createElement('small')
-     result.textContent='Stories answered correctly · '+readings.filter(story=>state.stories?.[story.text]).length+' / '+readings.length
-     panel.append(result)
+     link('Word sets',check.done+' / '+check.groups.length,()=>start('sets',s.level))
+     link('Grammar',s.lessons.length-check.pending.length+' / '+s.lessons.length+' read',()=>start('grammar',s.level))
+     link('Writing','Optional',()=>start('write',s.level))
    }else{
-     const info=document.createElement('small')
-     info.textContent=words.length+' words · '+groups.length+' sets · '+s.lessons.length+' lessons'
-     panel.append(info)
+     panel.append(node('p','Opens after Level '+(s.level-1)+' · '+check.groups.flatMap(g=>g.words).length+' words in '+check.groups.length+' sets'))
    }
-   page.append(panel)
+   const details=node('details','','road-lessons')
+   details.append(node('summary','See all '+s.lessons.length+' readings'))
+   for(const id of s.lessons){
+     const title=(state.read?.[id]?'✓  ':'')+lesson(id)
+     details.append(unlocked?button(title,()=>start('grammar',id),'road-lesson'):node('div',title,'road-lesson'))
+   }
+   panel.append(details)
+   route.append(panel)
  }
- const note=document.createElement('p')
- note.textContent='Recall a core word three times in a row to learn it. Finish every set and reading to move up. Read the introduction before past or future practice. Exercises are optional.'
- page.append(note)
+ page.append(route)
+ const remembered=cards.filter(c=>locked(c)&&state.retained?.[c.id]?.gap>=7).length
+ const review=node('section','','road-checks')
+ review.append(node('h3','What stuck?'),node('p',remembered+' of '+cards.filter(locked).length+' learned words recalled after a gap of at least 7 days.'),
+   node('small','Three recalls finish a word in a set. Later reviews check your memory without holding up the next level.'))
+ page.append(review)
 }
-
 // One stone per learning milestone, with a final capstone for completion.
 export function construction(level,earned,total){
  const stones=Math.floor(10*earned/total)

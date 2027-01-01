@@ -370,3 +370,30 @@ html[data-theme][data-reading=niqqud] header .inspect{color:#382007}
 .collection .lyric{min-height:44px;display:grid;align-content:center;padding-inline:40px}
 .collection .lyric .jump-line{width:40px;height:40px;top:calc(50% - 20px);transform:none;z-index:1}
 .collection:has(.karaoke)>.song-import{display:none}
+#page .temple{display:grid;grid-template-columns:35% 1fr;align-items:center;gap:15px;text-align:start}
+#page .temple svg{width:100%;height:auto;max-height:none;border-radius:12px}
+#page .temple h2{font-size:19px;margin:0}
+#page .temple p,.temple .stone-count{font-size:13px;margin:3px 0}
+.temple .stone-count{text-align:center}
+.next-goal .road-label,.road .road-label{font-size:12px;font-weight:700;color:var(--mint);letter-spacing:.04em;text-transform:uppercase}
+.next-goal h3,.road-checks h3{font-size:17px;margin:4px 0}
+#page .next-goal p,.road-checks p{margin:5px 0 10px;font-size:14px}
+#page .next-goal .action{margin:0;min-height:46px;padding:10px 12px}
+.road-checks{margin:20px 0 12px}
+.road-task{display:flex;align-items:center;gap:10px;width:100%;text-align:start;border-bottom:1px solid #8f9db538;min-height:43px;padding:8px 0;font-size:15px}
+.road-task b,.road-task strong{color:var(--mint);font-size:18px}
+.road-task strong{margin-left:auto}
+.road-checks small{display:block;margin-top:10px;font-size:13px}
+.road .step{position:relative;margin:0 0 14px;padding:13px}
+.road .step:not(:last-child)::after{content:'';position:absolute;top:100%;left:29px;height:15px;width:2px;background:var(--mint);opacity:.42}
+.road .step summary strong{display:block;margin:3px 0}
+.road .step summary>span{flex:1}
+.road .step .road-lessons summary{font-size:14px;min-height:42px;color:var(--mint)}
+.road .step:not([open])>summary::after,.road .road-lessons:not([open])>summary::after{content:'+'}
+.road-lesson{width:100%;padding:9px 0;display:block;text-align:start;font-size:14px;border-top:1px solid #8797a539}
+.temple strong,.road strong,.road-task strong{font:inherit;font-weight:700;letter-spacing:normal}
+.road-task strong{font-size:20px}
+#page .temple strong{font-size:15px;color:var(--mint)}
+#page:has(.temple)>.label{display:none}
+#page:has(.temple)>h2{font-size:23px;margin:0 0 12px}
+#page .road-label{color:var(--mint)}
