@@ -502,7 +502,7 @@ function weaknesses(){
 const learnBack=button('← Learn','link',()=>start('sets'))
 const logo=document.querySelector('header strong')
 function start(which,target){
- const drill=which==='due'||(which==='feed'&&['roots','verb'].includes(target))
+ const drill=which==='practice'||which==='due'||(which==='feed'&&['roots','verb'].includes(target))
  logo.hidden=drill
  if(drill)logo.after(learnBack)
  else learnBack.remove()

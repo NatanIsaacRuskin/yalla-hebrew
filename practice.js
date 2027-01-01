@@ -36,6 +36,7 @@ export function exercise({type,slide,hero,prompt,controls,el,btn,item,c,detail,g
    const guess=input.value.trim()
    finished=true
    const right=consonants(guess)===consonants(item.target)
+   assisted ||= !!slide.captionUsed
    const credit=right&&!assisted
    grade(credit,assisted)
    text.textContent=line.replace('___',item.target)
@@ -66,7 +67,7 @@ export function exercise({type,slide,hero,prompt,controls,el,btn,item,c,detail,g
    controls.append(hint,input,actions,result)
  }
  if(audio){
-   const player=soundControls({slide,src:item.audio,el,btn,ended:showGap})
+   const player=soundControls({slide,text:item.text,src:item.audio,el,btn,ended:showGap})
    prompt.append(player)
    controls.append(el('small','Listen first. Then fill the gap from memory.'))
    controls.firstChild.className='intro'

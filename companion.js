@@ -1,6 +1,6 @@
 import {followLyrics} from './karaoke.js'
 const time=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
-function videoId(raw){
+export function videoId(raw){
  try{
    const u=new URL(raw.trim())
    const host=u.hostname.replace(/^(www|m|music)\./,'')

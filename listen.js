@@ -1,3 +1,4 @@
+import {timings} from './timings.js'
 import {attempt} from './journey.js'
 import {passages} from './context.js'
 import {choose,shuffled,review} from './review.js'
@@ -86,7 +87,7 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
  const label=el('div',speak?'Speak back · Self check':reps>=2?'Listening · Retell':reps?'Listening · Recall':'Listening · Hebrew','label')
  hero.append(label,prompt)
  if(speak)prompt.append(el('p',english),el('small','Say it in Hebrew first. Listen to compare.'))
- prompt.append(soundControls({slide,src:clip.audio||'audio/'+clip.id+'.mp3',el,btn,ended:()=>{
+ prompt.append(soundControls({slide,text:clip.he,src:clip.audio||'audio/'+clip.id+'.mp3',el,btn,ended:()=>{
    if(controls.children.length)return
    if(speak){
      const text=el('div',clip.he,'passage')
@@ -94,6 +95,7 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
      tokens(text,{title:clip.he,story:(clip.cue||cues[clip.id])[0]})
      const row=el('div','','row')
      const answer=right=>{
+       right=right&&!slide.captionUsed
        attempt(state,'speak',right,(clip.cue||cues[clip.id])[0],clip.id)
        memory[clip.id]=review(memory[clip.id],right,Date.now())
        slide.leave();award()
@@ -105,6 +107,7 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
      return
    }
    function reveal(right,assisted=false){
+     assisted ||= slide.captionUsed
      const success=right&&!assisted
      if(!assisted)attempt(state,'listen',success,(clip.cue||cues[clip.id])[0],clip.id,Date.now(),reps+1)
      state.listening[clip.id]=review(state.listening[clip.id],success,Date.now())
@@ -139,7 +142,7 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
      el('small','Say your answer before checking.'),check,btn('Show choices · practice only',options,'link'))
  }}))
 }
-export function soundControls({slide,src,el,btn,ended}){
+export function soundControls({slide,src,el,btn,ended,text}){
  const player=new Audio()
  player.preload='none'
  let url
@@ -153,7 +156,7 @@ export function soundControls({slide,src,el,btn,ended}){
    }).catch(()=>{status.textContent='Audio unavailable. Try again online.'}).finally(()=>{normal.disabled=slow.disabled=false})
  }
  slide.activate=prepare
- slide.dispose=()=>{if(url)URL.revokeObjectURL(url)}
+ slide.dispose=()=>{stopHighlight();player.pause();if(url)URL.revokeObjectURL(url)}
  const play=async speed=>{
    stopAudio()
    playing=player
@@ -168,10 +171,43 @@ export function soundControls({slide,src,el,btn,ended}){
  row.append(normal,slow)
  const box=el('div','','audio-controls')
  box.append(row,status)
+ let frame,active
+ const captions=el('div','','follow-speech')
+ captions.dir='rtl';captions.lang='he';captions.hidden=true
+ const starts=timings[src]
+ function stopHighlight(){
+   cancelAnimationFrame(frame)
+   active?.classList.remove('sounding')
+   active=null
+ }
+ function tick(){
+   if(player.paused||!slide.isConnected||captions.hidden)return stopHighlight()
+   const ms=player.currentTime*1000
+   const word=captions.children[starts.findLastIndex(t=>t<=ms)]
+   if(word!==active){
+     active?.classList.remove('sounding')
+     active=word
+     active?.classList.add('sounding')
+   }
+   frame=requestAnimationFrame(tick)
+ }
+ if(text&&starts){
+   for(const w of text.trim().split(/\s+/))captions.append(el('span',w),' ')
+   box.append(captions)
+   slide.captionMode=show=>{
+     captions.hidden=!show
+     slide.classList.toggle('captioned',show)
+     if(show)slide.captionUsed=true
+     stopHighlight()
+     if(show)tick()
+   }
+ }
+ player.onpause=stopHighlight
  const leave=slide.leave
- slide.leave=()=>{if(playing===player)stopAudio();leave?.()}
- player.onplaying=()=>{normal.textContent='↻ Replay';status.textContent='Listening…'}
+ slide.leave=()=>{stopHighlight();if(playing===player)stopAudio();leave?.()}
+ player.onplaying=()=>{stopHighlight();tick();normal.textContent='↻ Replay';status.textContent='Listening…'}
  player.onended=()=>{
+   stopHighlight()
    status.textContent='Replay as often as you like.'
    ended?.()
  }

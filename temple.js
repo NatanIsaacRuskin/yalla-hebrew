@@ -19,6 +19,16 @@ function button(label,action,cls){
  b.onclick=action
  return b
 }
+export function nextTask(step,state,sets,locked){
+ const check=checkpoint(step,state,sets,locked)
+ const {groups,pending,preview,done}=check
+ const read=step.lessons.length-pending.length
+ const unfinished=groups.filter(g=>!g.words.every(locked))
+ const group=unfinished.find(g=>g.id===state.setId)||unfinished.find(g=>g.words.some(c=>locked(c)||state.recalls[c.id]))||unfinished[0]
+ const target=preview||pending[0]
+ const study=group&&(!target||done/groups.length<=read/step.lessons.length)
+ return {...check,read,group,target,study}
+}
 export function temple(page,state,cards,locked,sets,course,start){
  const level=curriculum(state,sets,locked)-1
  const step=path[level],next=path[level+1]
@@ -39,10 +49,7 @@ export function temple(page,state,cards,locked,sets,course,start){
  page.append(box)
 
  const goals=node('section','','goals next-goal')
- const unfinished=groups.filter(g=>!g.words.every(locked))
- const group=unfinished.find(g=>g.id===state.setId)||unfinished.find(g=>g.words.some(c=>locked(c)||state.recalls[c.id]))||unfinished[0]
- const target=preview||pending[0]
- const study=group&&(!target||done/groups.length<=read/step.lessons.length)
+ const {group,target,study}=nextTask(step,state,sets,locked)
  const nextLabel=passed?'Course complete':study?'Set '+(groups.indexOf(group)+1)+' of '+groups.length:preview?'Final reading':'Reading '+(step.lessons.indexOf(target)+1)+' of '+step.lessons.length
  goals.append(node('small',(passed?'': 'Up next · ')+nextLabel,'road-label'))
  if(passed){

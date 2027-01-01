@@ -14,7 +14,8 @@ import {conversation} from './conversation.js'
 import {lessonsAt,path,checkpoint,coreLessons} from './course.js'
 import {shuffled,pick,review} from './review.js'
 import {writing,ask} from './writing.js'
-import {temple} from './temple.js'
+import {showPronouns} from './pronouns.js'
+import {temple,nextTask} from './temple.js'
 const clean=s=>s.replace(/[^א-ת]/g,'')
 const $=s=>document.querySelector(s)
 const page=$('#page'),sheet=$('#sheet'),content=$('#content')
@@ -31,6 +32,17 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
  const hooks=data.hooks||{}
  const pronunciation=button('?','inspect',()=>{
    const mode=document.documentElement.dataset.reading
+   const active=stream.hidden?null:[...stream.children].find(n=>{
+     const r=n.getBoundingClientRect(),mid=stream.getBoundingClientRect().top+stream.clientHeight/2
+     return r.top<=mid&&r.bottom>mid
+   })
+   if(active?.captionMode){
+     const visible=active.classList.contains('captioned')
+     const next=!visible?'niqqud':mode==='niqqud'?'always':'tap'
+     active.captionMode(next!=='tap')
+     setReading(next)
+     return
+   }
    setReading(mode==='always'?'tap':mode==='niqqud'?'always':'niqqud')
  })
  $('header').insertBefore(pronunciation,$('#stats'))
@@ -193,6 +205,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      tokens(example,c)
      const forms=el('div')
      forms.innerHTML=c.table
+     if(expanded&&c.forms)showPronouns(forms,c,el)
      for(const row of forms.querySelectorAll('.forms')){
        const label=row.querySelector('.flabel')?.textContent
        if(!expanded&&(label==='Future tense'&&activeLevel()<3||label==='Past tense'&&activeLevel()<2))row.remove()
@@ -258,25 +271,49 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
  const ready=g=>g.words.every(c=>c.level<=activeLevel())
  const mastered=c=>state.recalls[c.id]>=3
  const count=g=>g.words.filter(locked).length
- function groups(selected){
-   if(typeof selected==='string')return study(sets.find(g=>g.id===selected))
-   if(typeof selected!=='number')selected=activeLevel()
-   const list=sets.filter(g=>g.level===selected)
-   screen('Learn','Level '+activeLevel())
-   const tools=el('div','','learn-tools')
-   tools.append(btn('Due reviews · '+dueCards().length,()=>start('due')),btn('Grammar',()=>grammar(selected)),btn('Root trees',()=>start('feed','roots')),btn('Conjugation',()=>start('feed','verb')))
-   page.append(tools,btn('Extra vocabulary  ›',()=>start('extras'),'link'))
-   const menu=el('details','','panel')
+ function learn(){
+   const step=path[activeLevel()-1]
+   const {done,read,groups:list,group,target,study:words,passed}=nextTask(step,state,sets,locked)
+   screen('Learn','Level '+step.level+' · '+step.topic)
+   const hub=el('section','','learn-hub')
+   const next=el('section','','goals next-goal')
+   next.append(el('small',passed?'Course complete':words?'Up next · Set '+(list.indexOf(group)+1):'Up next · Grammar','road-label'))
+   if(passed)next.append(btn('Review due words',()=>start('due'),'action'))
+   else if(words){
+     const remaining=group.words.length-count(group)
+     next.append(el('h3',group.title),el('p',remaining+(remaining===1?' word left':' words left')+' in this set'),btn('Continue practice →',()=>adaptive(group),'action'))
+   }else next.append(el('h3',course.find(l=>l.id===target).title),btn('Continue reading →',()=>grammar(target),'action'))
+   hub.append(next)
+   function row(label,stat,action){
+     const b=btn('',action,'step-link')
+     b.append(el('span',label),el('small',stat+' ›'))
+     hub.append(b)
+   }
+   hub.append(el('h3','Your course'))
+   row('Word sets',done+' / '+list.length,()=>groups(step.level))
+   row('Grammar',read+' / '+step.lessons.length,()=>grammar(step.level))
+   row('Word review',dueCards().length+' due',()=>start('due'))
+   const tools=el('details','','learn-more')
+   tools.append(el('summary','More practice'))
+   const drills=el('div','','learn-tools')
+   drills.append(btn('Root trees',()=>start('feed','roots')),btn('Conjugation',()=>start('feed','verb')))
+   const menu=el('details')
    menu.append(el('summary','Browse root families'))
    for(const f of trees)menu.append(btn(f.base.he+' · '+f.base.en,()=>openWord(f.base),'family-link'))
-   page.append(menu,el('h3','Word sets'))
-   const active=list.find(g=>g.id===state.setId&&count(g)<g.words.length)||list.find(g=>count(g)<g.words.length)||list[0]
-   const day=new Date()
    const available=cards.filter(c=>c.level<=activeLevel())
-   const dailyPool=activeLevel()===1?sets.slice(0,Math.min(18,8+list.filter(g=>g.words.every(locked)).length)).flatMap(s=>s.words):available
-   const daily=dailyPool[Math.floor(Date.UTC(day.getFullYear(),day.getMonth(),day.getDate())/86400000)%dailyPool.length]
-   page.append(btn('Word of the day   ·   '+daily.he+'   ›',()=>openWord(daily),'daily'),
-     btn('Practice · '+active.title,()=>adaptive(active),'action'),el('p','Recall each word three times in a row to learn it. Finish all '+list.length+' sets and '+path[selected-1].lessons.length+' readings in this level. Grammar exercises are optional.'))
+   const pool=activeLevel()===1?sets.slice(0,Math.min(18,8+done)).flatMap(s=>s.words):available
+   const day=new Date()
+   const daily=pool[Math.floor(Date.UTC(day.getFullYear(),day.getMonth(),day.getDate())/86400000)%pool.length]
+   tools.append(drills,menu,btn('Word of the day   ·   '+daily.he+'   ›',()=>openWord(daily),'daily'))
+   hub.append(tools,btn('Extra vocabulary  ›',()=>start('extras'),'link'))
+   page.append(hub)
+ }
+ function groups(selected){
+   if(typeof selected==='string')return study(sets.find(g=>g.id===selected))
+   if(typeof selected!=='number')return learn()
+   const list=sets.filter(g=>g.level===selected)
+   screen('Word sets','Level '+selected)
+   page.append(btn('← Learn',learn,'link'),el('p','Recall each word three times in a row to finish a set.'))
    levels(selected,groups)
    list.forEach((g,i)=>{
      const b=btn((i+1)+'.  '+g.title,()=>study(g),'list')
@@ -511,8 +548,8 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
        schedule(card,right,'context',helped)
        award()
        if(!item.audio)return
-       const sound=soundControls({slide,src:item.audio,el,btn})
-       sound.lastChild.remove()
+       const sound=soundControls({slide,text:item.text,src:item.audio,el,btn})
+       sound.querySelector('small').remove()
        prompt.append(sound)
        slide.activate()
      }})
@@ -667,7 +704,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
  }
  function grammar(id,fromFeed=false,fromTemple=false){
    const browse=level=>grammar(level,false,fromTemple)
-   const back=()=>fromTemple?btn('← Temple',()=>start('temple'),'link'):btn('← Learn',()=>start('sets',selected),'link')
+   const back=()=>fromTemple?btn('← Temple',()=>start('temple'),'link'):btn('← Learn',()=>start('sets'),'link')
    let selected=typeof id==='number'?id:activeLevel()
    if(typeof id!=='string')id=null
    screen('Grammar','Lessons')

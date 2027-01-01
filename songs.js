@@ -1,3 +1,4 @@
+import {personalVideo} from './video.js'
 import {companion} from './companion.js'
 import {karaoke,parseCues} from './karaoke.js'
 import {library,coverage,lyricsFor,suggestions} from './song-store.js'
@@ -34,6 +35,7 @@ export function songs(body,el,btn,back,familiar){
  async function home(){
    const panel=view(),version=revision
    panel.append(btn('← Listening',back,'link'),el('h2','Songs'),btn('Add a song',()=>openSong(),'action'))
+   panel.append(btn('My YouTube uploads',()=>{const host=view();cancel=personalVideo(host,el,btn,home)},'tile'))
    const saved=el('div','','track-list')
    panel.append(saved)
    let tracks=[]
