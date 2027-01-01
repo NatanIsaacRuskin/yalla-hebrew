@@ -345,3 +345,25 @@ html[data-theme] header .inspect[aria-pressed=true]{color:var(--paper,#092a24)}
 .memory .word-link{font-size:15px}
 .mastery-stage{display:block;margin-top:.4rem;font-size:.85rem}
 @media(max-width:390px){#stats{font-size:12px;gap:6px}}
+.songs .collection{padding:0 2px 24px;gap:12px}
+.collection :is(h2,h3){margin:0;overflow-wrap:anywhere}
+.collection .track-list,.collection .song-tools{display:grid;gap:9px;grid-template-columns:minmax(0,1fr)}
+#page .collection .track{display:grid;align-items:center;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;text-align:start;padding:13px 10px;border-radius:17px;border:1px solid #899cb647;width:100%;background:#7898b00d}
+.collection .track i{background:linear-gradient(145deg,#0d726b,#144360);color:white;border-radius:13px;display:grid;place-items:center;height:40px;font:20px system-ui}
+.collection .track:nth-child(3n+2) i{background:linear-gradient(145deg,#bd6458,#7c425d)}
+.collection .track:nth-child(3n) i{background:linear-gradient(145deg,#7167aa,#364582)}
+.collection .track b,.collection .track small{display:block;overflow-wrap:anywhere}
+#page .collection .track>small{font-size:12px;max-width:85px;color:var(--mint)}
+.collection .track b{font-size:18px}
+.collection .track-progress{display:flex;align-items:center;gap:10px}
+#page .collection .track-progress input{min-width:0;padding:0;flex:1;accent-color:#83f4ce;min-height:28px}
+.collection .track-progress small{font-variant-numeric:tabular-nums;white-space:nowrap}
+.collection .karaoke{grid-template-columns:minmax(0,1fr);margin:0}
+.collection .lyric .token{font-size:inherit;color:inherit}
+.collection .lyric{cursor:pointer}
+.collection .karaoke .lyrics{min-height:145px}
+.collection .song-tools details .tile{width:100%}
+@media(max-height:750px){.collection .lyric[aria-current]{font-size:22px}.collection .lyric{font-size:16px}.collection .karaoke{gap:4px;padding:10px}}
+.collection .lyric{min-height:44px;display:grid;align-content:center;padding-inline:40px}
+.collection .lyric .jump-line{width:40px;height:40px;top:calc(50% - 20px);transform:none;z-index:1}
+.collection:has(.karaoke)>.song-import{display:none}

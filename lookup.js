@@ -12,7 +12,9 @@ export function enableWords(roots,lookup){
      b.type='button';b.className='token';b.lang='he';b.textContent=s
      b.onclick=e=>{
        e.stopPropagation()
-       lookup(s,{title:(b.closest('.passage,.details,.lyric')||parent).textContent})
+       const song=b.closest('.songs .lyric')
+       if(song)song.closest('.songs').querySelector('audio')?.pause()
+       lookup(s,song?{song:true,title:'Song practice'}:{title:(b.closest('.passage,.details,.lyric')||parent).textContent})
      }
      return b
    }))

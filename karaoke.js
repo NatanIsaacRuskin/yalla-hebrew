@@ -44,7 +44,14 @@ export function karaoke(el,btn,player,cues,jump){
    speed.textContent=player.playbackRate===1?'1×':'0.8×'
  })
  skips.append(btn('−5s',()=>seek(-5)),speed,btn('+5s',()=>seek(5)))
- box.append(stage,controls,skips,cc,picker)
+ const progress=el('div','','track-progress')
+ const bar=el('input'),time=el('small')
+ const stamp=n=>Math.floor(n/60)+':'+String(Math.floor(n%60)).padStart(2,'0')
+ bar.type='range';bar.min=0;bar.step=.05;bar.max=player.duration
+ bar.setAttribute('aria-label','Song position')
+ bar.oninput=()=>seek(Number(bar.value)-player.currentTime)
+ progress.append(bar,time)
+ box.append(stage,progress,controls,skips,cc,picker)
  function draw(){
    cc.textContent=['Subtitles off','Hebrew','Hebrew + English'][mode]
    stage.replaceChildren()
@@ -55,7 +62,10 @@ export function karaoke(el,btn,player,cues,jump){
      const line=el('div','','lyric')
      const he=el('span',c.he)
      he.lang='he';he.dir='rtl'
-     line.append(he,btn('↺',()=>go(i),'jump-line'))
+     const jumpLine=btn('↺',()=>go(i),'jump-line')
+     jumpLine.setAttribute('aria-label','Play line '+(i+1))
+     line.append(he,jumpLine)
+     line.onclick=e=>{if(!e.target.closest('button'))go(i)}
      if(mode===2&&c.en)line.append(el('small',c.en))
      if(i===active)line.setAttribute('aria-current','true')
      stage.append(line)
@@ -64,6 +74,11 @@ export function karaoke(el,btn,player,cues,jump){
  function sync(){
    play.textContent=player.paused?'Play':'Pause'
    const t=player.currentTime
+   if(Number.isFinite(player.duration)){
+     bar.value=t
+     const label=stamp(t)+' / '+stamp(player.duration)
+     if(time.textContent!==label)time.textContent=label
+   }
    if(loop&&active>=0&&(!player.paused||player.ended)&&!player.seeking&&t>=Math.min(cues[active].end,cues[active+1]?.start??player.duration)-.02){
      loop=false;go(active);loop=true;return
    }

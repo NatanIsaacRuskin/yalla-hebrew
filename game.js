@@ -131,16 +131,16 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    summary.append(el('strong',c?.table?'Full card & forms  ›':'Word details  ›'))
    content.replaceChildren(summary)
    const meaning=entry?.e||c?.en
-   if(context?.story&&meaning){
+   if((context?.story||context?.song)&&meaning){
      const deck=state.storyWords??={}
      const key=word+'|'+context.title
      const toggle=btn('',()=>{
        if(deck[key])delete deck[key]
-       else deck[key]={word,meaning,text:context.title,level:context.story,due:Date.now()}
+       else deck[key]={word,meaning,text:context.title,level:context.story||activeLevel(),song:!!context.song,due:Date.now()}
        save()
        refresh()
      },'link story-save')
-     function refresh(){toggle.textContent=deck[key]?'✓ In story review · Remove':'＋ Quiz me later'}
+     function refresh(){toggle.textContent=deck[key]?(context.song?'✓ In review · Remove':'✓ In story review · Remove'):'＋ Quiz me later'}
      refresh()
      content.append(toggle)
    }
@@ -497,7 +497,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      slide.classList.add('story','story-review')
      const {word,text,meaning}=card
      const key=word+'|'+text
-     const label=el('div','From your stories','label')
+     const label=el('div',card.song?'From your songs':'From your stories','label')
      const face=el('h2',word)
      face.lang='he'
      hero.append(label,prompt)
@@ -780,7 +780,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
            row.append(copy,el('span','›'))
            body.append(row)
          }
-         if(!read)body.append(btn('Songs',()=>{stopSong=songs(body,el,btn,()=>change('Listen'))},'list'))
+         if(!read)body.append(btn('Songs',()=>{stopSong=songs(body,el,btn,()=>change('Listen'),familiar)},'list'))
        }
        state.practiceTab=tab;save()
      }
