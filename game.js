@@ -544,7 +544,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      slide.classList.add('story','context','drill')
      exercise({type,slide,item,c:card,hero,prompt,controls,el,btn,detail:openWord,grade:(right,helped)=>{
        slide.leave()
-       schedule(card,right,type,helped)
+       if(!right||!helped)schedule(card,right,type,helped)
        award()
      }})
      return slide

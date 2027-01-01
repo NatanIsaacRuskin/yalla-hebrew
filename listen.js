@@ -123,12 +123,13 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
      tokens(text,{title:clip.he,story:(clip.cue||cues[clip.id])[0]})
      const row=el('div','','row')
      const answer=right=>{
-       right=right&&!slide.captionUsed
-       attempt(state,'speak',right,(clip.cue||cues[clip.id])[0],clip.id)
-       memory[clip.id]=review(memory[clip.id],right,Date.now())
-       const progress=right&&credit(state,level,'speak',clip.id)
+       const independent=right&&!slide.captionUsed
+       if(!slide.captionUsed)attempt(state,'speak',right,(clip.cue||cues[clip.id])[0],clip.id)
+       if(!right||independent)memory[clip.id]=review(memory[clip.id],right,Date.now())
+       const progress=independent&&credit(state,level,'speak',clip.id)
        slide.leave();award()
-       row.replaceWith(el('b',right?(progress||'✓ Correct'):'Repeat with the speaker, then swipe'))
+       row.replaceWith(el('b',right?'✓ Said it'+(progress?' · '+progress:''):'Repeat with the speaker, then swipe',right?'good':''))
+       if(right&&slide.captionUsed)controls.append(el('small','For Temple credit, say it before showing captions.'))
      }
      row.append(btn('Practice again',()=>answer(false)),btn('I said it',()=>answer(true),'action'))
      const attribution=clip.audio?el('small','Yalla · synthetic voice'):Object.assign(el('a','fekundulo · Tatoeba · CC BY-NC 4.0','link'),{href:'audio/credits.html',target:'_blank',rel:'noopener'})
@@ -139,7 +140,8 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
      assisted ||= slide.captionUsed
      const success=right&&!assisted
      if(!assisted)attempt(state,'listen',success,(clip.cue||cues[clip.id])[0],clip.id,Date.now(),reps+1)
-     state.listening[clip.id]=review(state.listening[clip.id],success,Date.now())
+     // A supported success neither resets a streak nor proves independent recall.
+     if(!right||success)state.listening[clip.id]=review(state.listening[clip.id],right,Date.now())
      const progress=success&&credit(state,level,'listen',clip.id)
      slide.leave();award()
      const text=el('div',clip.he,'passage')
@@ -154,10 +156,17 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
        meaning.hidden=!meaning.hidden
        toggle.textContent=meaning.hidden?'Show English':'Hide English'
      },'link')
-     const result=success?('✓ Correct'+(progress?' · '+progress:'')):right?'With help · Try again soon':'Answer · '+choices[0]
-     controls.replaceChildren(el('b',result,success?'good':'miss'),text,toggle,meaning,
-       clip.audio?el('small','Yalla · synthetic voice'):source)
-     label.textContent='Replay and say it back'
+     const answer=reps>=2&&!controls.querySelector('.option')?english:choices[0]
+     const result=right?'✓ Correct':'Correct answer'
+     controls.replaceChildren(el('b',result+' · '+answer,right?'good':'miss'))
+     if(progress)controls.append(el('small',progress))
+     if(right&&assisted)controls.append(el('small',slide.captionUsed?
+       'You used captions. Listen without them for Temple credit.':
+       'You used the choices. Recall it without choices for Temple credit.'))
+     controls.append(text)
+     if(answer!==english)controls.append(toggle,meaning)
+     controls.append(clip.audio?el('small','Yalla · synthetic voice'):source)
+     label.textContent='Listening'
    }
    function options(){
      controls.replaceChildren(el('h3',question))

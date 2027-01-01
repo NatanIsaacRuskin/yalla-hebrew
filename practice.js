@@ -37,11 +37,10 @@ export function exercise({type,slide,hero,prompt,controls,el,btn,item,c,detail,g
    finished=true
    const right=consonants(guess)===consonants(item.target)
    assisted ||= !!slide.captionUsed
-   const credit=right&&!assisted
-   grade(credit,assisted)
+   grade(right,assisted)
    text.textContent=line.replace('___',item.target)
-   const label=right?(assisted?'With help · Review soon':'✓ Correct'):'Target wording'
-   controls.replaceChildren(el('b',label,credit?'good':'miss'),item.human?el('b',item.target+' · '+item.meaning,'answer-key'):btn(item.target+' · '+item.meaning,()=>detail(c),'answer-key'))
+   const label=right?(assisted?'✓ Correct with help':'✓ Correct'):'Target wording'
+   controls.replaceChildren(el('b',label,right?'good':'miss'),item.human?el('b',item.target+' · '+item.meaning,'answer-key'):btn(item.target+' · '+item.meaning,()=>detail(c),'answer-key'))
    if(!right&&guess)controls.append(el('small','You wrote '+guess))
    controls.append(el('div',audio?item.translation:gloss),item.human?Object.assign(el('a','fekundulo · Tatoeba · CC BY-NC 4.0','link'),{href:'audio/credits.html',target:'_blank'}):el('small',c.he+' · '+c.root))
  }
