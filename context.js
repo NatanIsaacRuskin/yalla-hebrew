@@ -62,7 +62,7 @@ export function contextCard({item,c,hero,prompt,controls,el,btn,lookup,grade,sta
    controls.replaceChildren(el('h3','What does the highlighted word mean?'))
    if(hidden){
      const input=el('input')
-     input.placeholder='Guess in English or say it aloud'
+     input.placeholder='Your guess in English (optional)'
      input.autocomplete='off';input.maxLength=100
      input.onkeydown=e=>{if(e.key==='Enter')reveal.click()}
      reveal.className='action'

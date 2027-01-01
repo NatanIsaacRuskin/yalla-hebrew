@@ -2,7 +2,7 @@ import {studied,closestTexts} from './practice-pool.js'
 import {attempt} from './journey.js'
 import './keyboard.js'
 import {storyDeck} from './stories.js'
-import {gaps} from './listen.js'
+import {gaps,stopAudio} from './listen.js'
 import {families} from './families.js'
 import {skillStore,followUp,rankContext} from './skills.js'
 import {passages,contexts} from './context.js'
@@ -92,11 +92,11 @@ pools={
  pools.dictation=[...recorded,...audioGaps]
 }
 updateCourse()
-const labels={verb:'Conjugation',roots:'Root trees',dictation:'Listen & fill',transfer:'Use it again',produce:'English → Hebrew',listen:'Listening',context:'From context',focus:'Set practice',story:'Short stories',grammar:'Grammar lesson',write:'Write in Hebrew',gender:'Which gender?',meaning:'Pick the meaning',flip:'Flashcard',match:'Match four pairs',sentence:'Tap a word',word:'Word break',build:'Build the sentence'}
-const mix=['roots','produce','transfer','dictation','listen','context','context','focus','story','grammar','write','story','meaning','meaning','verb','flip','match','gender','build','sentence','word','verb','flip']
-if(state.types&&!state.contextAdded&&mix.filter(t=>t!=='context'&&t!=='listen').every(t=>state.types.includes(t)))state.types.push('context')
+const labels={verb:'Conjugation',roots:'Root trees',dictation:'Listen & fill',transfer:'Use it again',produce:'English → Hebrew',listen:'Listening',speak:'Speak back',context:'From context',focus:'Set practice',story:'Short stories',grammar:'Grammar lesson',write:'Write in Hebrew',gender:'Which gender?',meaning:'Pick the meaning',flip:'Flashcard',match:'Match four pairs',sentence:'Tap a word',word:'Word break',build:'Build the sentence'}
+const mix=['roots','produce','transfer','dictation','listen','speak','context','context','focus','story','grammar','write','story','meaning','meaning','verb','flip','match','gender','build','sentence','word','verb','flip']
+if(state.types&&!state.contextAdded&&mix.filter(t=>t!=='context'&&t!=='listen'&&t!=='speak').every(t=>state.types.includes(t)))state.types.push('context')
 state.contextAdded=true
-if(state.types&&mix.every(t=>t==='focus'||state.types.includes(t))&&!state.types.includes('focus')&&!state.focusMigrated){
+if(state.types&&mix.every(t=>t==='focus'||t==='speak'||state.types.includes(t))&&!state.types.includes('focus')&&!state.focusMigrated){
  state.types.push('focus')
 }
 state.focusMigrated=true
@@ -121,6 +121,15 @@ const button=(text,cls,fn)=>{
  return b
 }
 let turn=0,sessionType
+const audioTypes=new Set(['listen','dictation','speak'])
+let quiet=sessionStorage.getItem('yalla-quiet')==='1'
+function enabledTypes(){
+ if(sessionType)return [sessionType]
+ const selected=mix.filter(t=>state.types?state.types.includes(t):!audioTypes.has(t))
+ const allowed=quiet?selected.filter(t=>!audioTypes.has(t)):selected
+ // Audio-only settings stay saved while a temporary silent mix is in use.
+ return allowed.length?allowed:['meaning','context','focus','story','produce','flip']
+}
 function schedule(word,right,source,assisted=false){
  if(!assisted)attempt(state,source,right,word.level||stage,word.id)
  if(source==='produce'&&!assisted)ui.trackRecall(word,right)
@@ -130,7 +139,7 @@ function schedule(word,right,source,assisted=false){
  if(assisted)stats[word.id].assisted=true
  if(mode!=='feed')return
  queue=queue.filter(p=>!p.retry||p.card.id!==word.id||track(p.type)!==stats)
- const enabled=type=>sessionType?sessionType===type:state.types?state.types.includes(type):type!=='dictation'&&type!=='listen'
+ const enabled=type=>enabledTypes().includes(type)
  if(right){
    const type=followUp(source,word,enabled,pools,track,Date.now())
    if(type){
@@ -172,7 +181,7 @@ function practicePool(type){
 }
 function plan(){
  const previous=types.at(-1)
- const enabled=sessionType?[sessionType]:mix.filter(t=>state.types?state.types.includes(t):!['listen','dictation'].includes(t))
+ const enabled=enabledTypes()
  const slot=turn++%10
  if((slot===2||slot===8)&&!sessionType){
    const due=[...weaknesses(),...dueCards()].find(p=>enabled.includes(p.type)&&p.type!==previous&&
@@ -247,7 +256,7 @@ function face(c){
  return '<h1 dir="rtl" lang="he" '+(c.he.length>14?'style="font-size:clamp(30px,10vw,50px)"':'')+'>'+c.he+'</h1><div class="tr">'+c.tr+'</div>'
 }
 function show({card:c,type,group,onMatched,existing}){
- if(type==='focus')return ui.focusCard(!sessionType&&state.types?.length!==1)
+ if(type==='focus')return ui.focusCard(!sessionType&&enabledTypes().length!==1)
  if(type==='storyReview')return ui.learningCard(type,c)
  if(['roots','transfer','dictation','listen','speak','story','grammar','write','context'].includes(type))return ui.learningCard(type,c)
  const slide=existing||document.createElement('article')
@@ -490,7 +499,7 @@ function connect(task){
 function fill(){
  while(queue.length<20)queue.push(plan())
  while(stream.children.length<lastIndex+4&&queue.length){
-   const storiesOn=sessionType?sessionType==='story':!state.types||state.types.includes('story')
+   const storiesOn=enabledTypes().includes('story')
    const next=storiesOn&&storyGap>=3&&Object.values(state.storyWords||{})
      .filter(w=>w.level<=stage&&w.due<=Date.now()&&
        ![...stream.children].slice(lastIndex).some(slide=>slide.storyWord===w))
@@ -550,6 +559,60 @@ function weaknesses(){
 }
 const learnBack=button('← Learn','link',()=>start('sets'))
 const logo=document.querySelector('header strong')
+const quietButton=button('','quiet-mode',toggleQuiet)
+quietButton.setAttribute('aria-label','Quiet mode')
+quietButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4 5 9H2v6h3l6 5zM16 9l6 6m0-6-6 6"/></svg><span>Quiet</span>'
+logo.after(quietButton)
+const notice=document.createElement('div')
+notice.className='quiet-note'
+notice.setAttribute('role','status')
+notice.hidden=true
+stream.after(notice)
+let noticeTimer
+function displayQuiet(){
+ const inFeed=mode==='feed'&&!sessionType
+ quietButton.hidden=!inFeed
+ quietButton.setAttribute('aria-pressed',String(quiet))
+ quietButton.title=quiet?'Restore my Feed settings':'Pause listening and speaking in the Feed'
+ stream.classList.toggle('quiet',inFeed&&quiet)
+ notice.hidden=true
+}
+function toggleQuiet(){
+ scroll()
+ quiet=!quiet
+ sessionStorage.setItem('yalla-quiet',quiet?'1':'0')
+ displayQuiet()
+ if(quiet)stopAudio()
+ const enabled=enabledTypes()
+ queue=queue.filter(t=>t.retry&&enabled.includes(t.type))
+ // Keep the current text task, including its draft. Remove audio on both sides
+ // so swiping back cannot restart a clip. Never grade a removed task.
+ const old=current
+ const top=old.getBoundingClientRect().top
+ const children=[...stream.children]
+ const index=children.indexOf(old)
+ for(const [i,slide] of children.entries()){
+   if(quiet?audioTypes.has(slide.dataset.game):i>index){
+     slide.dispose?.()
+     slide.remove()
+   }
+ }
+ const keep=old.isConnected
+ lastIndex=children.slice(0,index).filter(n=>n.isConnected).length
+ fill()
+ current=stream.children[lastIndex]
+ stream.scrollTop+=current.getBoundingClientRect().top-top
+ if(!keep){
+   ui.setReading()
+   current.updateMark?.()
+   current.activate?.()
+ }
+ const audioOnly=state.types?.length&&state.types.every(t=>audioTypes.has(t))
+ notice.textContent=quiet?(audioOnly?'Quiet mode · Temporary reading mix':'Quiet mode · No listening or speaking'):'Your usual Feed is back'
+ notice.hidden=false
+ clearTimeout(noticeTimer)
+ noticeTimer=setTimeout(()=>{notice.hidden=true},2000)
+}
 function start(which,target){
  const practicing=(which==='feed'&&!!target)||which==='weak'
  const drill=which==='practice'||which==='due'||practicing
@@ -561,6 +624,7 @@ function start(which,target){
  sessionType=which==="feed"?target:null
  sessionPool=sessionType?practicePool(sessionType):null
  mode=which
+ displayQuiet()
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.mode===(practicing?'write':['due','grammar','practice','extras','extraRound'].includes(mode)?'sets':mode)))
  current=null
  for(const child of stream.children)child.dispose?.()

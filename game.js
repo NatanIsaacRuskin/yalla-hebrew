@@ -518,6 +518,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
  let rootRound=0
  function learningCard(type,card){
    const slide=el('article','','learning')
+   slide.dataset.game=type
    const hero=el('div','','hero'),prompt=el('div','','prompt'),controls=el('div','','controls')
    const next=btn('↑   Swipe up for next',()=>slide.nextElementSibling?.scrollIntoView({behavior:'smooth'}),'next')
    slide.append(hero,controls,next)

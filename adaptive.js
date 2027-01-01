@@ -60,7 +60,7 @@ export function adaptiveCard({slide,g,state,locked,el,btn,detail,hooks,recordRec
  const input=el('input')
  input.dir='rtl';input.lang='he';input.autocomplete='off';input.spellcheck=false
  input.placeholder='…'
- prompt.append(el('p','Say it or type it from memory.'))
+ prompt.append(el('p','Recall it silently or type it in Hebrew.'))
  const reveal=btn('Reveal Hebrew',()=>{
    const value=input.value.trim()
    const norm=s=>s.replace(/[^א-ת]/g,'')
