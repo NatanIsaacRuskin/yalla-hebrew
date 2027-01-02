@@ -83,7 +83,7 @@ export function temple(page,state,cards,locked,sets,course,start){
    task(lesson(intro)+(finished?' · Read':preview?' · Ready':' · After sets and readings'),finished,
      preview||finished?()=>start('grammar',intro):null)
  }
- checks.append(node('small','Use different clips without captions. Speak back is self-graded. Write with different verbs without hints. Daily review and grammar quizzes are optional.'))
+ checks.append(node('small','Use different clips without captions. Speak back is self-graded. Write or self-check sentences with different verbs without hints. Daily review and grammar quizzes are optional.'))
  page.append(checks)
  const route=node('section','','road')
  route.append(node('h3','Your learning path'))

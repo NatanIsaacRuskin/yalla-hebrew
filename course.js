@@ -169,7 +169,7 @@ function originalSets(cards){
 const goals=[
  ['listen',5,'Understand different clips','Listen without captions and answer correctly.'],
  ['speak',3,'Speak back','Say the Hebrew before playing the clip. Compare and self-check.'],
- ['write',3,'Write sentences','Translate correctly with three different verbs without a hint.']
+ ['write',3,'Write sentences','Write or say your answer, then check it. Use three different verbs without hints.']
 ]
 export function languageGoals(state,level){
  return goals.map(([type,total,title,tip])=>{

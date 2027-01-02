@@ -23,7 +23,7 @@ export function nextPrompt(g,state,locked){
 
 export function adaptiveCard({slide,g,state,locked,el,btn,detail,hooks,recordRecall,save,done,match}){
  const {c,support}=nextPrompt(g,state,locked)
- const hero=el('div','','hero'),prompt=el('div','','prompt'),controls=el('div','','controls')
+ const hero=el('div','','hero'),prompt=el('div','','prompt recall-prompt'),controls=el('div','','controls')
  const label=el('div',support?'With support':'Recall','label')
  const next=done?btn('Back to Learn',()=>done(true),'next'):btn('↑   Swipe up for next',()=>slide.nextElementSibling?.scrollIntoView({behavior:'smooth'}),'next')
  hero.append(label,prompt)

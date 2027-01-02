@@ -1,13 +1,24 @@
 // Keep lookup separate from scoring. Answer buttons and editable fields own their taps.
 const letters=/([א-ת][א-ת֑-ׇ]*)/g
 const skip='button,a,textarea,input,select,script,style,summary,.token,.forms,.rt,[contenteditable=true]'
+// Buttons are atomic bidi units. Give each complete Hebrew run a direction
+// before splitting it into individual taps, including punctuation and spaces.
+export function wordButtons(n,make){
+ const split=text=>text.split(letters).map((part,i)=>i%2?make(part):part)
+ if(n.parentElement.closest('[dir=rtl]'))return n.replaceWith(...split(n.data))
+ n.replaceWith(...n.data.split(/([א-ת][א-ת֑-ׇ]*(?:[ ,־״׳]+[א-ת][א-ת֑-ׇ]*)*[?!.,]?)/gu).map((text,i)=>{
+   if(!(i%2))return text
+   const run=document.createElement('bdi')
+   run.dir='rtl';run.lang='he'
+   run.append(...split(text))
+   return run
+ }))
+}
 export function enableWords(roots,lookup){
  function wrap(n){
    const parent=n.parentElement
    if(!parent||!/[א-ת]/.test(n.data)||parent.closest(skip))return
-   const parts=n.data.split(letters)
-   n.replaceWith(...parts.map((s,i)=>{
-     if(!(i%2))return s
+   wordButtons(n,s=>{
      const b=document.createElement('button')
      b.type='button';b.className='token';b.lang='he';b.textContent=s
      b.onclick=e=>{
@@ -17,7 +28,7 @@ export function enableWords(roots,lookup){
        lookup(s,song?{song:true,title:'Song practice'}:{title:(b.closest('.passage,.details,.lyric')||parent).textContent})
      }
      return b
-   }))
+   })
  }
  function visit(node){
    if(!node.isConnected)return
@@ -35,6 +46,9 @@ export function enableWords(roots,lookup){
 }
 
 const extra={
+ כש:{p:'כְּשֶׁ',t:'kshe-',e:'when (in a statement)',parts:'Attaches to the next word. כְּשֶׁאֲנִי (when I). Use מָתַי (when) to ask a question.'},
+ ולהעביד:{p:'וּלְהַעֲבִיד',t:'u-le-ha-a-VID',e:'and to make someone work',parts:'וּ (and) comes before the shva in לְהַעֲבִיד (to make someone work). In everyday speech you may hear ve-le-ha-a-VID.',root:'ע-ב-ד work · Hif’il'},
+
  המפתחות:{base:'מפתח',p:'הַמַּפְתְּחוֹת',e:'the keys',t:'ha-maf-te-KHOT',parts:'הַ (the) + מַפְתְּחוֹת (keys) · masculine plural with an ־וֹת ending'},
  מפתחות:{base:'מפתח',p:'מַפְתְּחוֹת',e:'keys',t:'maf-te-KHOT',parts:'Masculine plural · singular מַפְתֵּחַ (key)'},
  השולחן:{base:'שלחן',p:'הַשּׁוּלְחָן',e:'the table',t:'ha-shul-KHAN',parts:'הַ (the) + שׁוּלְחָן (table)'},

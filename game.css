@@ -489,3 +489,18 @@ header:has(.quiet-mode:not([hidden])) #stats{gap:6px;white-space:nowrap}
 .audio-controls .audio-speed span{min-width:42px}
 #sheet .panel .word-link{display:block;width:100%;text-align:start;padding:11px 0;border-top:1px solid #8999ad44;color:var(--mint);font-size:17px}
 #sheet .root-links summary{font-weight:650;cursor:pointer}
+
+.rule .hf .he,.writecard .result h3,.recall-prompt .big{display:block;direction:rtl;unicode-bidi:isolate}
+.recall-prompt .big{margin:16px auto 8px;line-height:1.45}
+.recall-prompt>small{display:block;line-height:1.45}
+#stream .story .passage.dialogue{display:flex;flex-direction:column;gap:10px;padding:0;border:none;background:none;max-height:39dvh;overflow:auto;font-size:clamp(18px,2.75dvh,24px)}
+.dialogue .turn{position:relative;max-width:88%;padding:9px 34px 9px 14px;border-radius:17px 5px 17px 17px;background:#49ccac28;border:1px solid #49ccac52}
+.dialogue .turn[data-speaker=B]{align-self:flex-end;border-radius:5px 17px 17px 17px;background:#769bee29;border-color:#7094df60}
+.dialogue .turn:before{content:attr(data-speaker);position:absolute;right:9px;top:12px;font:700 13px system-ui;opacity:.75}
+.writecard .self-check{display:flex;gap:10px;margin-block:8px}
+.writecard .self-check>*{flex:1;min-height:44px}
+.writecard .self-reveal{min-height:42px;color:var(--mint)}
+.writecard .result h3{margin:6px auto}
+.writecard .result p:empty{display:none}
+.rule .ctbl.cex td.hf:first-child{width:50%;padding-right:16px}
+.rule bdi[lang=he]{display:inline-block;max-width:100%;vertical-align:baseline}

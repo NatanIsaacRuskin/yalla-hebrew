@@ -3,7 +3,8 @@ import {memoryStage,skillSummary} from './skills.js'
 import {studied} from './practice-pool.js'
 import {attempt,journey,questsPanel} from './journey.js'
 import {installExtra,extraMenu,extraCard,extraSource} from './extra.js'
-import {enableWords,resolveWord,choiceLookup} from './lookup.js'
+import {storyTurns} from './stories.js'
+import {wordButtons,enableWords,resolveWord,choiceLookup} from './lookup.js'
 import {songs} from './songs.js'
 import {releaseInfo} from './updates.js'
 import {familyGame} from './families.js'
@@ -157,7 +158,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    while(walker.nextNode())nodes.push(walker.currentNode)
    for(const n of nodes){
      if(n.parentElement.closest('button,textarea'))continue
-     n.replaceWith(...n.data.split(/([א-ת֑-ׇ]+)/g).map((part,i)=>i%2?btn(part,()=>lookup(part,context),'token'):part))
+     wordButtons(n,part=>btn(part,()=>lookup(part,context),'token'))
    }
  }
  const openWord=c=>lookup(c.he,c,{e:c.en,t:c.tr},c)
@@ -175,6 +176,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    summary.append(face,el('span',entry?.e||c?.en||'No local translation'))
    const extra=[document.documentElement.dataset.reading==='off'?'':entry?.t||sounds.get(key)||c?.tr,entry?.root||c?.root].filter(Boolean)
    if(extra.length)summary.append(el('small',extra.join(' · ')))
+   if(key==='ולהעביד')summary.append(el('small','Standard u- before a shva · often ve- in speech'))
    summary.append(el('strong',c?'Full card & forms  ›':'Word details  ›'))
    content.replaceChildren(summary)
    const meaning=entry?.e||c?.en
@@ -679,7 +681,17 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      slide.classList.add('story')
      const s=card
      hero.append(el('div','Short story · Level '+s.level,'label'),prompt)
-     const text=el('div',s.text,'passage')
+     const text=el('div','','passage')
+     const turns=storyTurns(s.text)
+     if(turns){
+       text.classList.add('dialogue')
+       turns.forEach((turn,i)=>{
+         const bubble=el('div',turn,'turn')
+         bubble.dataset.speaker=i%2?'B':'A'
+         bubble.setAttribute('aria-label','Speaker '+bubble.dataset.speaker)
+         text.append(bubble)
+       })
+     }else text.textContent=s.text
      text.dir='rtl'
      text.lang='he'
      tokens(text,{title:s.text,story:s.level})
@@ -737,6 +749,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    lastLesson=l.id
    const table=el('div')
    table.innerHTML=l.blocks.find(b=>b.includes('ctbl cex'))||l.blocks.find(b=>b.startsWith('<table'))
+   formatLesson(table)
    const rows=[...table.querySelectorAll('tr')].filter(r=>r.querySelector('.hf .he')&&r.querySelector('.pl'))
    const row=pick(rows)
    const rule=l.blocks.find(b=>!b.startsWith('<')&&b.length>25&&b.length<210)
@@ -757,6 +770,14 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    controls.append(readButton)
    return slide
  }
+ function formatLesson(root){
+   for(const he of root.querySelectorAll('.hf .he'))he.dir='rtl'
+   for(const sub of root.querySelectorAll('.pl small')){
+     const cell=sub.parentElement
+     const gender=cell.firstChild.textContent.trim()
+     if(['m','f','m pl','f pl'].includes(gender))cell.textContent='('+gender+') '+sub.textContent
+   }
+ }
  function grammar(id,fromFeed=false,fromTemple=false,guided=false){
    const browse=level=>grammar(level,false,fromTemple)
    const back=()=>fromTemple?btn('← Temple',()=>start('temple'),'link'):btn('← Learn',()=>start('sets'),'link')
@@ -776,6 +797,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
        const b=el('div','','rule')
        if(text.startsWith('<table'))b.innerHTML=text
        else b.textContent=text
+       formatLesson(b)
        tokens(b,l);page.append(b)
      }
      const rows=[...page.querySelectorAll('tr')].filter(r=>r.querySelector('.hf .he')&&r.querySelector('.pl'))

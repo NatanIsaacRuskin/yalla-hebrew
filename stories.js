@@ -129,3 +129,14 @@ export const glossary={
  ...sceneGlosses,
  משלמת:'pays (she)',יואב:'Yoav',המזגן:'the air conditioner',הבית:'the house',בטלפון:'on the phone',וצוחקים:'and laugh',השכן:'the neighbor',רעש:'noise',המחשב:'the computer',והולך:'and go',לבית:'to a house',בכל:'all over',בתיק:'in the bag',יצאתי:'I left',לעבודה:'to work',חיכיתי:'I waited',לאוטובוס:'for the bus',ובסוף:'and in the end',הלכתי:'I walked',ברגל:'on foot',קניתי:'I bought',בדרך:'on the way',שגם:'that also',קנתה:'she bought',רציתי:'I wanted',לראות:'to see',הזמנו:'we ordered',ונשארנו:'and we stayed',תגיע:'she will arrive',נשתה:'we will drink',שהיא:'that she',אקנה:'I will buy',השתייה:'the drinks',בפארק:'in the park',האחרונה:'the last (f)',יוצאת:'leaves (f)',בעשר:'at ten',ייגמר:'will end',וחצי:'and a half',ניקח:'we will take',נישאר:'we will stay',השמיים:'the sky',אפורים:'grey (plural)',בחרנו:'we chose',בדירה:'in the apartment',הקטנה:'the small one',קרובה:'near (f)',שיצאתי:'that I left',שיש:'that there is',שמתי:'I put',לב:'heart / attention',שזה:'that this is',המשרד:'the office',שהתיקון:'that the repair',חשבונו:'his account',שילמתי:'I paid',לטכנאי:'to the technician',ובערב:'and in the evening',הכסף:'the money',אחותי:'my sister',ביקשה:'she asked',האופניים:'the bike',ועכשיו:'and now',לבקש:'to ask for',ממנה:'from her',כתוב:'written',שהכניסה:'that entry',אסורה:'forbidden (f)',עזוב:'forget it',כולם:'everyone',נכנסים:'go in',מעדיף:'prefer',לחפש:'to look for',כניסה:'entrance',כתבה:'she wrote',המפתחות:'the keys'
 }
+
+// Only explicitly marked exchanges alternate speakers. A question inside a
+// monologue or a quoted line within narration stays with its original speaker.
+const exchanges=new Set(['אני שותה מים. אתה רוצה גם? לא, תודה.','איפה הבית שלי? פה, ליד העבודה.','יש פה מקום? כן, יש מקום אחד.','אני בבית. איפה אתה? גם אני בבית.','אתה רוצה חלב? כן, אבל רק קצת.'])
+export function storyTurns(text){
+ if(exchanges.has(text)){
+   const end=text.indexOf('?')+1
+   return [text.slice(0,end),text.slice(end).trim()]
+ }
+ if(text.startsWith('״')&&text.endsWith('״')&&text.includes('״ ״'))return text.slice(1,-1).split('״ ״')
+}
