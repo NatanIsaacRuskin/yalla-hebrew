@@ -46,6 +46,7 @@ export function enableWords(roots,lookup){
 }
 
 const extra={
+ משום:{p:'מִשּׁוּם',t:'mi-SHUM',e:'because of',parts:'מִשּׁוּם שֶׁ־ (because) introduces a reason. The שֶׁ־ attaches to the following word. In לֹא יָכוֹל (cannot), לֹא supplies the negative.'},
  כש:{p:'כְּשֶׁ',t:'kshe-',e:'when (in a statement)',parts:'Attaches to the next word. כְּשֶׁאֲנִי (when I). Use מָתַי (when) to ask a question.'},
  ולהעביד:{p:'וּלְהַעֲבִיד',t:'u-le-ha-a-VID',e:'and to make someone work',parts:'וּ (and) comes before the shva in לְהַעֲבִיד (to make someone work). In everyday speech you may hear ve-le-ha-a-VID.',root:'ע-ב-ד work · Hif’il'},
 

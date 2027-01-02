@@ -10,7 +10,7 @@ import {releaseInfo} from './updates.js'
 import {familyGame} from './families.js'
 import {adaptiveCard} from './adaptive.js'
 import {exercise} from './practice.js'
-import {soundControls,listening,stopAudio} from './listen.js'
+import {gaps,soundControls,listening,stopAudio} from './listen.js'
 import {contextCard,passages,contexts} from './context.js'
 import {glossary} from './stories.js'
 import {conversation} from './conversation.js'
@@ -166,20 +166,23 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    const key=clean(word)
    const relative=relatives.get(word)
    const {card:c,word:entry}=known?{card:known,word:t}:relative?{card:index.get(key)?.he===word?index.get(key):null,word:{e:relative.en,t:relative.tr,parts:relative.kind,root:relative.family.base.root}}:resolveWord(key,index,dictionary,glossary,t)
-   const expand=()=>detail(c,word,entry,context,true)
+   // A listening target has a translation tied to this exact sentence.
+   const target=gaps.find(g=>g.text===context?.title&&g.target===key)
+   const meaningHere=target?{...entry,e:target.meaning}:entry
+   const expand=()=>detail(c,word,meaningHere,context,true)
    if(preview===key)return expand()
    preview=key
    sheet.classList.add('quick')
    const summary=btn('',expand,'lookup-summary')
    const face=el('b',word)
    face.lang='he';face.dir='rtl'
-   summary.append(face,el('span',entry?.e||c?.en||'No local translation'))
+   summary.append(face,el('span',meaningHere?.e||c?.en||'No local translation'))
    const extra=[document.documentElement.dataset.reading==='off'?'':entry?.t||sounds.get(key)||c?.tr,entry?.root||c?.root].filter(Boolean)
    if(extra.length)summary.append(el('small',extra.join(' · ')))
    if(key==='ולהעביד')summary.append(el('small','Standard u- before a shva · often ve- in speech'))
    summary.append(el('strong',c?'Full card & forms  ›':'Word details  ›'))
    content.replaceChildren(summary)
-   const meaning=entry?.e||c?.en
+   const meaning=meaningHere?.e||c?.en
    if((context?.story||context?.song)&&meaning){
      const deck=state.storyWords??={}
      const key=word+'|'+context.title
