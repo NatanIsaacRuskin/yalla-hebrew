@@ -43,6 +43,10 @@ export function temple(page,state,cards,locked,sets,course,start){
  const heading=node('div')
  heading.append(node('h2','Level '+step.level+' · '+step.name),node('strong',step.topic),
    node('p',local.filter(locked).length+' of '+local.length+' words learned in this level'))
+ const meter=node('progress')
+ meter.max=total;meter.value=earned
+ meter.setAttribute('aria-label','Level steps completed')
+ heading.append(meter)
  const art=node('div')
  art.append(box.querySelector('svg'),box.querySelector('.stone-count'))
  box.append(art,heading)

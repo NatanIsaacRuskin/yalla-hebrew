@@ -1,3 +1,4 @@
+import {withIcon} from './ui.js'
 import {phraseQueue,tappedPhrase} from './phrases.js'
 import {contextReadings} from './context.js'
 import {memoryStage,skillSummary} from './skills.js'
@@ -411,18 +412,18 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      next.append(el('h3',group.title),el('p',info),btn('Continue learning →',()=>introduce?study(group):adaptive(group),'action'))
    }else next.append(el('h3',course.find(l=>l.id===target).title),btn('Continue learning →',()=>grammar(target,false,false,true),'action'))
    hub.append(next)
-   function row(label,stat,action){
+   function row(label,stat,action,icon,tone){
      const b=btn('',action,'step-link')
      b.append(el('span',label),el('small',stat+' ›'))
-     hub.append(b)
+     hub.append(withIcon(b,icon,tone))
    }
    hub.append(el('h3','Your course'))
-   row('Word sets',done+' / '+list.length,()=>groups(step.level))
-   row('Grammar',read+' / '+step.lessons.length,()=>grammar(step.level))
-   if(!passed)row('Listening, speaking & writing',skills.filter(g=>g.complete).length+' / 3',()=>start('temple'))
+   row('Word sets',done+' / '+list.length,()=>groups(step.level),'sets')
+   row('Grammar',read+' / '+step.lessons.length,()=>grammar(step.level),'grammar','purple')
+   if(!passed)row('Listening, speaking & writing',skills.filter(g=>g.complete).length+' / 3',()=>start('temple'),'listen','blue')
    const due=dueCards().length
    if(due){
-     row('Daily review',due+' due',()=>start('due'))
+     row('Daily review',due+' due',()=>start('due'),'review','gold')
      hub.append(el('small','Optional catch-up. The Feed also mixes in due practice.','review-empty'))
    }
    else hub.append(el('small','Daily review · Nothing due right now','review-empty'))
@@ -538,7 +539,12 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      }
    }
    renderReading()
-   page.append(el('h3','Reading help'),readings,el('p','Tap ? once for niqqud, twice for transliteration and again for plain Hebrew. Your choice stays on across cards and sessions. Niqqud and Both also turn on listening captions. Off hides pronunciation in word cards too. Tap a Hebrew word for its meaning, then tap again for forms and Ask AI. Hold a Hebrew answer choice to look it up.'),el('h3','Question types'))
+   const help=el('details','','reading-help')
+   help.append(el('summary','How reading help works'),
+     el('p','Tap ? once for niqqud, twice for transliteration and again for plain Hebrew. Your choice stays on across sessions.'),
+     el('p','Niqqud and Both show listening captions. Off also hides pronunciation on word cards.'),
+     el('p','Tap a word for its meaning, then tap the card for forms and Ask AI. Hold an answer choice to look it up.'))
+   page.append(el('h3','Reading help'),readings,help,el('h3','Question types'))
    const choices=[...new Set(mix)]
    const active=new Set(state.types||choices.filter(t=>t!=='dictation'))
    function redraw(){
@@ -956,9 +962,10 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      page.append(progress)
    }else if(mode==='more'){
      screen('Profile','Your Hebrew')
-     page.append(releaseInfo(el,btn),btn('My vocabulary',()=>start('journey'),'list'))
+     const profileRow=(title,action,icon,tone)=>withIcon(btn(title,action,'list profile-row'),icon,tone)
+     page.append(releaseInfo(el,btn),profileRow('My vocabulary',()=>start('journey'),'sets'))
      window.yallaProfile?.(page,el,btn)
-     page.append(btn('Feed settings',settings,'list'),btn('Saved',()=>start('saved'),'list'))
+     page.append(profileRow('Feed settings',settings,'settings','blue'),profileRow('Saved',()=>start('saved'),'saved','gold'))
      const search=el('input')
      search.placeholder='Search English or Hebrew'
      const results=el('div')
@@ -1024,10 +1031,10 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
            const copy=el('div')
            copy.append(el('b',t==='speak'?'Speak back':labels[t]),el('small',hints[t]))
            row.append(copy,el('span','›'))
-           body.append(row)
+           body.append(withIcon(row,t,['mint','blue','purple'][modes.indexOf(t)]))
          }
-         if(read)body.append(btn('Photo stories · Dana & Aviv  ›',()=>start('photos'),'list'))
-         if(tab==='Listen')body.append(btn('Songs',()=>{stopSong=songs(body,el,btn,()=>change('Listen'),familiar)},'list'))
+         if(read)body.append(withIcon(btn('Photo stories · Dana & Aviv  ›',()=>start('photos'),'list'),'photos','gold'))
+         if(tab==='Listen')body.append(withIcon(btn('Songs',()=>{stopSong=songs(body,el,btn,()=>change('Listen'),familiar)},'list'),'songs','gold'))
        }
        state.practiceTab=tab;save()
      }
