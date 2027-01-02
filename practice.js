@@ -24,11 +24,17 @@ export function exercise({type,slide,hero,prompt,controls,el,btn,item,c,detail,g
  const [changed,gloss]=audio?[]:item.transfer||transfer[index]
  const line=audio?item.text.replace(item.target,'___'):changed
  const text=el('div',line,'passage')
+ function transcript(reveal){
+   const [before,after]=line.split('___')
+   const slot=el('span',reveal?item.target:'___',reveal?'heard-word':'audio-blank')
+   if(!reveal)slot.setAttribute('aria-label','Blank in transcript')
+   text.replaceChildren(before,slot,after)
+ }
  text.dir='rtl';text.lang='he'
  const input=el('input')
  input.dir='rtl';input.lang='he';input.placeholder='…';input.autocomplete='off';input.spellcheck=false
  hero.append(el('div',audio?'Listen & fill':'Use it again','label'),prompt)
- const hint=el('small',audio?'Write the missing word you hear.':'Type the word or say it and tap Reveal.')
+ const hint=el('small',audio?'Which word did you hear in the blank?':'Type the word or say it and tap Reveal.')
  let assisted=false,finished=false
  const result=el('div','','exercise-result')
  function finish(){
@@ -38,8 +44,9 @@ export function exercise({type,slide,hero,prompt,controls,el,btn,item,c,detail,g
    const right=consonants(guess)===consonants(item.target)
    assisted ||= !!slide.captionUsed
    if(right)grade(true,assisted)
-   text.textContent=line.replace('___',item.target)
-   const label=right?(assisted?'✓ Correct with help':'✓ Correct'):guess?'Check your spelling':'Compare your answer'
+   if(audio)transcript(true)
+   else text.textContent=line.replace('___',item.target)
+   const label=right?(assisted?'✓ Correct with help':'✓ Correct'):guess?'Check your spelling':audio?'The speaker said':'Compare your answer'
    controls.replaceChildren(el('b',label,right?'good':''),item.human?el('b',item.target+' · '+item.meaning,'answer-key'):btn(item.target+' · '+item.meaning,()=>detail(c),'answer-key'))
    if(!right){
      if(guess)controls.append(el('small','You wrote '+guess))
@@ -57,7 +64,9 @@ export function exercise({type,slide,hero,prompt,controls,el,btn,item,c,detail,g
      choices.append(btn('Missed it',()=>decide(false),'tile'),btn('I knew it',()=>decide(true),'action'))
      controls.append(choices)
    }
-   controls.append(el('div',audio?item.translation:gloss),item.human?Object.assign(el('a','fekundulo · Tatoeba · CC BY-NC 4.0','link'),{href:'audio/credits.html',target:'_blank'}):el('small',c.he+' · '+c.root))
+   controls.append(el('div',audio?item.translation:gloss))
+   if(!item.human)controls.append(el('small',c.he+' · '+c.root))
+
  }
  const check=btn('Check',finish,'action')
  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)check.click()}
@@ -65,7 +74,7 @@ export function exercise({type,slide,hero,prompt,controls,el,btn,item,c,detail,g
  actions.append(btn('Reveal',finish),check)
  const showGap=()=>{
    if(controls.querySelector(".intro"))controls.replaceChildren();else if(controls.children.length)return
-   prompt.append(text)
+   if(!audio)prompt.append(text)
    if(!audio)prompt.append(el('p',gloss))
    else{
      let revealed=false
@@ -73,8 +82,8 @@ export function exercise({type,slide,hero,prompt,controls,el,btn,item,c,detail,g
        if(finished)return
        assisted=true
        revealed=!revealed
-       text.textContent=revealed?item.text:line
-       hintButton.textContent=revealed?'Hide text':'Read along'
+       transcript(revealed)
+       hintButton.textContent=revealed?'Hide word':'Read along'
      },'link')
      result.append(hintButton)
    }
@@ -82,8 +91,11 @@ export function exercise({type,slide,hero,prompt,controls,el,btn,item,c,detail,g
  }
  if(audio){
    const player=soundControls({slide,text:item.text,src:item.audio,el,btn,ended:showGap})
-   prompt.append(player)
-   controls.append(el('small','Listen first. Then fill the gap from memory.'))
+   transcript(false)
+   prompt.append(player,text)
+   input.placeholder='Type it or tap Reveal'
+   input.setAttribute('aria-label','Word you heard')
+   controls.append(el('small','The speaker says every word. Listen for the one hidden in the text.'))
    controls.firstChild.className='intro'
  }else showGap()
 }

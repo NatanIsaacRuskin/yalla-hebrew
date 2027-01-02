@@ -132,8 +132,7 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
        if(right&&slide.captionUsed)controls.append(el('small','For Temple credit, say it before showing captions.'))
      }
      row.append(btn('Practice again',()=>answer(false)),btn('I said it',()=>answer(true),'action'))
-     const attribution=clip.audio?el('small','Yalla · synthetic voice'):Object.assign(el('a','fekundulo · Tatoeba · CC BY-NC 4.0','link'),{href:'audio/credits.html',target:'_blank',rel:'noopener'})
-     controls.append(text,el('small','Did you express the same idea? Other wording can work.'),row,attribution)
+     controls.append(text,el('small','Did you express the same idea? Other wording can work.'),row)
      return
    }
    function reveal(right,assisted=false){
@@ -147,9 +146,6 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
      const text=el('div',clip.he,'passage')
      text.lang='he';text.dir='rtl'
      tokens(text,{title:clip.he,story:(clip.cue||cues[clip.id])[0]})
-     const source=el('a','fekundulo · Tatoeba · CC BY-NC 4.0','link')
-     source.href='audio/credits.html'
-     source.target='_blank';source.rel='noopener'
      const meaning=el('div',english)
      meaning.hidden=true
      const toggle=btn('Show English',()=>{
@@ -165,7 +161,6 @@ export function listening({speak=false,focus=[],level,state,award,slide,hero,pro
        'You used the choices. Recall it without choices for Temple credit.'))
      controls.append(text)
      if(answer!==english)controls.append(toggle,meaning)
-     controls.append(clip.audio?el('small','Yalla · synthetic voice'):source)
      label.textContent='Listening'
    }
    function options(){

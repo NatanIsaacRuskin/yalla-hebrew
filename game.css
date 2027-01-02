@@ -513,3 +513,7 @@ header:has(.quiet-mode:not([hidden])) #stats{gap:6px;white-space:nowrap}
 .phrase-rule{line-height:1.5;max-width:32ch}
 .phrase-card .passage{margin-top:14px;font-size:22px}
 .phrase-card .controls{min-height:20dvh}
+.drill .audio-blank,.drill .heard-word{display:inline-block;padding:0 .28em;border-radius:8px;background:#38cfa42b;color:var(--mint);font-weight:700}
+.drill .audio-blank{min-width:2.4em;border:1px dashed currentColor}
+.drill.captioned .prompt>.passage{display:none}
+.drill[data-game=dictation] input:placeholder-shown{direction:ltr;text-align:center}

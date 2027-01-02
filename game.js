@@ -986,7 +986,8 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      }
      const dictionaryPanel=el('details','','panel')
      dictionaryPanel.append(el('summary','Dictionary'),search,results)
-     page.append(dictionaryPanel)
+     const credits=Object.assign(el('a','Listening credits ↗','link'),{href:'audio/credits.html',target:'_blank',rel:'noopener'})
+     page.append(dictionaryPanel,credits)
      search.oninput=update
      dictionaryPanel.ontoggle=()=>{
        if(dictionaryPanel.open&&!results.childElementCount)update()
@@ -1011,7 +1012,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
          body.append(el('h2',drills?'Recall & forms':read?'Read for clues':'Train your ear'))
          const description=drills?'Recall words, change verb forms and explore related words.':read?'Use familiar words to figure out new ones.':'Listen for familiar words at normal or slow speed.'
          body.append(el('p',learned.length?description:'Try a starter round or visit Learn to build your vocabulary.'))
-         const hints={verb:learned.some(c=>c.forms)?'Change a familiar verb to fit the subject':'Starter verbs in unlocked tenses',roots:'Connect a verb to words from its family',speak:'Say it aloud, listen and compare',context:'Work out a word from the sentence',story:'Read a scene and answer a question',transfer:'Fill a gap in a new sentence',produce:learned.length?learned.length+' familiar '+(learned.length===1?'word':'words')+' to recall':'Start with your first set',listen:'Answer a question by ear',dictation:'Type the word you hear'}
+         const hints={verb:learned.some(c=>c.forms)?'Change a familiar verb to fit the subject':'Starter verbs in unlocked tenses',roots:'Connect a verb to words from its family',speak:'Say it aloud, listen and compare',context:'Work out a word from the sentence',story:'Read a scene and answer a question',transfer:'Fill a gap in a new sentence',produce:learned.length?learned.length+' familiar '+(learned.length===1?'word':'words')+' to recall':'Start with your first set',listen:'Answer a question by ear',dictation:'Listen for the word hidden in the text'}
          body.classList.add('practice-menu')
          const weak=weaknesses()
          if(drills&&weak.length){
