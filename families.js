@@ -117,41 +117,55 @@ export function familyGame({node,reverse,hero,prompt,controls,el,btn,detail,grad
  const line=el('div','','passage')
  line.dir='rtl';line.lang='he'
  const tag=el('small')
- const anchor=btn(base.he,()=>{if(!solved)explore(node);detail(base)},'anchor')
+ const anchor=btn(base.he,()=>detail(base),'anchor')
  hero.append(label,prompt)
  prompt.classList.add('family')
  prompt.append(anchor,el('small',base.en+' · '+pattern),el('b',base.root,'stem'),tree,tag,line)
- const tabs=nodes.map(n=>btn(n.he,()=>reverse&&!solved?answer(n===node):explore(n),'branch'))
+ let active=node,solved=false,exploring=false
+ const tabs=nodes.map(n=>btn(n.he,()=>{
+   if(solved||exploring)return explore(n)
+   if(reverse)return answer(n===node)
+   if(active!==n)quiz(n)
+ },'branch'))
  tree.append(...tabs)
  function select(n){
    tabs.forEach((b,i)=>b.setAttribute('aria-pressed',nodes[i]===n))
    line.textContent=n.line
    tag.textContent=n.kind.includes(' · ')?n.kind:'Verb · '+n.kind
  }
- let solved=false
  function explore(n){
-   if(!solved){solved=true;label.textContent='Explore · Tap a branch'}
+   exploring=true
+   if(!solved)label.textContent='Explore · Tap a branch'
    select(n)
    controls.replaceChildren(el('b',n.en,'good'),el('span',n.tr,'tr'),el('div',n.translation),el('small',note))
+   if(!solved)controls.append(btn('Back to question',()=>quiz(active),'link'))
  }
  function answer(ok){
-   if(solved)return
-   grade(ok)
-   explore(node)
+   if(solved||exploring)return
+   solved=true
+   grade(ok,active)
+   explore(active)
    label.textContent=ok?'✓ Correct · Tap a branch':'Try again later · Tap a branch'
  }
- select(node)
- if(reverse){
-   label.textContent='Root tree · Complete the sentence'
-   tabs.forEach(b=>b.setAttribute('aria-pressed','false'))
-   tag.textContent='Choose a branch above'
-   line.textContent=node.gap
-   controls.append(el('h3',node.en),el('div',node.translation))
- }else{
-   controls.append(el('h3','What does '+node.he+' mean here?'))
-   for(const choice of shuffled([node.en,...node.wrong])){
-     controls.append(btn(choice,()=>answer(choice===node.en),'option'))
+ function quiz(n){
+   active=n
+   exploring=false
+   select(n)
+   controls.replaceChildren()
+   if(reverse){
+     label.textContent='Root tree · Complete the sentence'
+     tabs.forEach(b=>b.setAttribute('aria-pressed','false'))
+     tag.textContent='Choose a branch above'
+     line.textContent=n.gap
+     controls.append(el('h3',n.en),el('div',n.translation))
+   }else{
+     label.textContent='Root tree · Guess the branch'
+     controls.append(el('h3','What does '+n.he+' mean here?'))
+     for(const choice of shuffled([n.en,...n.wrong])){
+       controls.append(btn(choice,()=>answer(choice===n.en),'option'))
+     }
    }
+   controls.append(btn('Explore the tree',()=>explore(n),'link'))
  }
- controls.append(btn('Explore the tree',()=>explore(node),'link'))
+ quiz(node)
 }

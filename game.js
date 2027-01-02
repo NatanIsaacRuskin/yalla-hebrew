@@ -647,9 +647,9 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    }
    if(type==='roots'){
      slide.classList.add('story','hunt','root-game')
-     familyGame({node:card,reverse:rootRound++%2===1,hero,prompt,controls,el,btn,detail:openWord,grade:right=>{
+     familyGame({node:card,reverse:rootRound++%2===1,hero,prompt,controls,el,btn,detail:openWord,grade:(right,branch)=>{
        slide.leave()
-       schedule(card,right,type)
+       schedule(branch,right,type)
        award()
      }})
      return slide
