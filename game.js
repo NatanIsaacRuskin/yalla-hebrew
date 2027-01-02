@@ -18,7 +18,7 @@ import {conversation} from './conversation.js'
 import {lessonsAt,path,checkpoint,coreLessons} from './course.js'
 import {shuffled,pick,review} from './review.js'
 import {writing,ask} from './writing.js'
-import {showPronouns} from './pronouns.js'
+import {showPronouns,references,installReferences} from './pronouns.js'
 import {temple,nextTask} from './temple.js'
 const clean=s=>s.replace(/[^א-ת]/g,'')
 const $=s=>document.querySelector(s)
@@ -80,12 +80,13 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    if(c.key.startsWith('noun:'))index.set(c.key,c)
    else for(const name of [c.he,c.key])index.set(clean(name),c)
  }
+ installReferences(index,dictionary)
  const storyIndex=new Map()
  function familiar(key){
    if(state.extraReviews?.[key]?.reps)return true
    if(!storyIndex.has(key))storyIndex.set(key,resolveWord(key,index,dictionary,glossary).card)
    const c=storyIndex.get(key)
-   return !!c&&known(c)
+   return !!c&&!c.reference&&known(c)
  }
  // Keep the source spelling on each text node. Reading help must never
  // rewrite answer values or replace buttons and their event handlers.
@@ -212,6 +213,11 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    stream.append(slide)
    return slide
  }
+ // Reference reading is independent of the quiz hint setting.
+ function lookupFace(word,t){
+   if(vowels.test(word))return word
+   return t?.p&&vowels.test(t.p)&&clean(t.p)===clean(word)?t.p:markWord(word)
+ }
  const openWord=c=>lookup(c.he,c,{e:c.en,t:c.tr},c)
  function lookup(word,context,t,known){
    const key=clean(word)
@@ -219,7 +225,9 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    const {card:c,word:entry}=known?{card:known,word:t}:relative?{card:index.get(key)?.he===word?index.get(key):null,word:{e:relative.en,t:relative.tr,parts:relative.kind,root:relative.family.base.root}}:resolveWord(key,index,dictionary,glossary,t)
    // A listening target has a translation tied to this exact sentence.
    const target=gaps.find(g=>g.text===context?.title&&g.target===key)
-   const meaningHere=target?{...entry,e:target.meaning}:entry
+   const reading=c?.persons?.flat().find(([he])=>he===word)
+   const meaningHere=reading&&word==='סָלַח'?{p:word,t:reading[1],e:'he forgave',parts:'Past tense · masculine singular'}:
+     target?{...entry,e:target.meaning}:entry
    const phrase=tapped?.phrase
    const expand=()=>{
      detail(c,word,meaningHere,context,true)
@@ -252,7 +260,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      refresh()
      content.append(toggle)
    }
-   if(["niqqud","always"].includes(document.documentElement.dataset.reading))face.textContent=markWord(word)
+   face.textContent=lookupFace(word,meaningHere)
    sheet.hidden=false;sheet.scrollTop=0
  }
  function detail(c,word='',t=null,context,expanded=false){
@@ -260,7 +268,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    sheet.hidden=false
    content.replaceChildren()
    if(word){
-     content.append(el('h2',word),el('p',[document.documentElement.dataset.reading==='off'?'':t?.t,t?.e,t?.parts,t?.root].filter(Boolean).join(' · ')||c?.en||'No local entry for this form.'))
+     content.append(el('h2',lookupFace(word,t)),el('p',[document.documentElement.dataset.reading==='off'?'':t?.t,t?.e,t?.parts,t?.root].filter(Boolean).join(' · ')||c?.en||'No local entry for this form.'))
    }
    if(t?.related){
      const related=el('div','','panel')
@@ -271,8 +279,8 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    if(c){
      const title=el('div','','entry')
      title.append(el('h2',c.he),el('span',c.tr,'tr'),el('h3',c.en),el('p',[c.gender.replace(' · feminine form below',''),c.root].filter(Boolean).join(' · ')))
-     title.append(el('small',locked(c)?'Learned':(state.recalls[c.id]||0)+' / 3 recalls','mastery-stage'))
-     const skills=skillSummary(state,c.id)
+     if(!c.reference)title.append(el('small',locked(c)?'Learned':(state.recalls[c.id]||0)+' / 3 recalls','mastery-stage'))
+     const skills=c.reference?[]:skillSummary(state,c.id)
      if(skills.length){
        const progress=el('details','','word-progress')
        progress.append(el('summary',memoryStage(state,c.id)))
@@ -284,11 +292,14 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
        title.append(progress)
      }
      const example=el('div','','panel')
-     example.append(el('h3',c.sentence[0]),el('small',c.sentence[1],'tr'),el('p',c.sentence[2]))
+     const sentence=c.commands&&clean(word)==='סלחי'
+       ?['סִלְחִי לִי, אַתְּ יוֹדַעַת מָה הַשָּׁעָה?','sil-KHI li, at yo-DA-at ma ha-sha-A?',c.sentence[2]]
+       :c.sentence
+     example.append(el('h3',sentence[0].replace(/[א-ת][א-ת֑-ׇ]*/gu,markWord)),el('small',sentence[1],'tr'),el('p',sentence[2]))
      tokens(example,c)
      const forms=el('div')
      forms.innerHTML=c.table
-     if(expanded&&c.forms)showPronouns(forms,c,el)
+     if((expanded||c.reference)&&c.forms)showPronouns(forms,c,el)
      for(const row of forms.querySelectorAll('.forms')){
        const label=row.querySelector('.flabel')?.textContent
        if(!expanded&&(label==='Future tense'&&activeLevel()<3||label==='Past tense'&&activeLevel()<2))row.remove()
@@ -306,7 +317,19 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      if(c.binyan)title.append(el('b','Verb family · '+c.binyan,'label'))
      if(c.key==='מפתח')title.append(el('p','מַפְתֵּחַ (key) · מַפְתְּחוֹת (keys) · masculine'))
      const root=c.root?.match(/^[א-ת](?:-[א-ת]){2,3}/)?.[0]
-     const connected=cards.filter(other=>root&&other!==c&&other.root?.split(' ')[0]===root)
+     if(c.commands){
+       title.append(el('p','סְלִיחָה (sorry, excuse me) is the related noun. You can say it to anyone.'))
+       if(clean(word)==='סלח')title.append(el('p','Same spelling without vowels. סְלַח (SLAKH) means “forgive!” and סָלַח (sa-LAKH) means “he forgave.”'))
+       const commands=el('div','','panel')
+       commands.append(el('b','How to say “excuse me”'))
+       for(const [he,tr,who] of c.commands){
+         const row=el('div','','person')
+         row.append(el('small',who),el('span',he+' לִי','he'),el('span',tr+' li','tr'))
+         commands.append(row)
+       }
+       title.append(commands,example)
+     }
+     const connected=[...cards,...references].filter(other=>root&&other!==c&&other.root?.split(' ')[0]===root)
      const family=trees.find(f=>f.base===c||connected.includes(f.base))
      if(family||connected.length){
        const panel=el('details','','panel root-links')
@@ -326,14 +349,16 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
        title.append(panel)
      }
      if(c.level>activeLevel())title.append(el('small','Reference · Practice starts at Temple level '+c.level))
-     content.append(title,forms,example,el('h4','Memory hook'),hook,store)
+     content.append(title,forms)
+     if(!c.commands)content.append(example)
+     content.append(el('h4','Memory hook'),hook,store)
    }
    if(t?.example){
      const n=t.example
      content.append(el('h3',n.line),el('p',n.translation),btn('← '+n.family.base.he+' · '+n.family.base.en,()=>detail(n.family.base,'',null,context,true),'link'))
    }
    const info=[word,t?.e,c?.he,c?.en,c?.root,context?.sentence?.[0],context?.title].filter(Boolean).join(' • ')
-   content.prepend(btn('Ask why',()=>ask(content,info,true),'link'))
+   if(!c)content.prepend(btn('Ask why',()=>ask(content,info,true),'link'))
    ask(content,info)
    if(word&&!t?.e&&!c){
      const input=content.querySelector('.ask input')
@@ -948,7 +973,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
          if(t.pos&&t.key&&key!==t.key)continue
          if(key!==q&&t.p?.replace(/[^א-ת]/g,'')!==q&&!t.e?.toLowerCase().includes(q))continue
          const c=index.get(t.base||key)
-         if(c&&(clean(c.he)===key||c.key===key))continue
+         if(c&&!c.reference&&(clean(c.he)===key||c.key===key))continue
          if(seen.has(key))continue
          seen.add(key)
          results.append(btn(key+' · '+t.e,()=>lookup(key,null,t),'list word-link'))
