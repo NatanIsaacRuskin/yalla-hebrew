@@ -112,8 +112,22 @@ function counters(){
  updateCourse()
  const known=cards.filter(locked).length
  stats.innerHTML='<span>Level '+stage+'</span><b>'+known+(known===1?' word':' words')+' learned</b>'
- if(known>lastKnown)stats.querySelector('b').classList.add('earned')
+ const earned=known>lastKnown
  lastKnown=known
+ if(earned){
+   stats.querySelector('b').classList.add('earned')
+   // Three slides can already be mounted when a recall finishes a word.
+   if(mode==='feed'&&!sessionType&&current?.isConnected){
+     const upcoming=[...stream.children].slice(lastIndex+1)
+     for(const slide of upcoming){
+       if(!slide.visited&&!slide.scheduled&&slide.targetCard&&locked(slide.targetCard)){
+         slide.dispose?.()
+         slide.remove()
+       }
+     }
+     if(upcoming.some(s=>!s.isConnected))fill()
+   }
+ }
 }
 const button=(text,cls,fn)=>{
  const b=document.createElement('button')
@@ -134,7 +148,7 @@ function enabledTypes(){
 }
 function schedule(word,right,source,assisted=false){
  if(!assisted)attempt(state,source,right,word.level||stage,word.id)
- if(source==='produce'&&!assisted)ui.trackRecall(word,right)
+ if(['produce','transfer'].includes(source)&&!assisted)ui.trackRecall(word,right)
  const stats=track(source)
  const old=stats[word.id]
  stats[word.id]={...review(old,right,Date.now()),visits:(old?.visits||0)+1}
@@ -143,6 +157,7 @@ function schedule(word,right,source,assisted=false){
  queue=queue.filter(p=>!p.retry||p.card.id!==word.id||track(p.type)!==stats)
  const enabled=type=>enabledTypes().includes(type)
  if(right){
+   if(word.ids&&locked(word))return
    const type=followUp(source,word,enabled,pools,track,Date.now())
    if(type){
      queue=queue.filter(p=>p.type!==type||p.card!==word)
@@ -197,7 +212,9 @@ function plan(){
  // Rotate unfinished skills into one free slot per ten. Audio always waits for a tap.
  const skills=languageGoals(state,stage).filter(g=>!g.complete&&enabled.includes(g.type))
  const application=skills.length?skills[Math.floor((turn-1)/10)%skills.length].type:null
- const scheduled=slot===5&&application?application:['context','focus',null,'story','grammar',turn%20>10?'roots':'listen','focus','context',null,'focus'][slot]
+ const variety=['match','build','flip','verb','gender','sentence','meaning','roots','transfer','word'].filter(t=>enabled.includes(t))
+ const rotate=variety[Math.floor((turn-1)/10)%variety.length]
+ const scheduled=slot===5&&application?application:['context','focus',null,'story','grammar',turn%20>10?'roots':'listen','focus',rotate,null,'focus'][slot]
  const free=enabled.filter(t=>t!=='focus'&&t!=='grammar'&&t!==previous)
  const type=enabled.includes(scheduled)&&previous!==scheduled?scheduled:pick(free)||pick(enabled.filter(t=>t!==previous))||enabled[0]
  types.push(type)
@@ -239,10 +256,12 @@ function plan(){
 }
 function spacedGroup(card){
  const list=[card]
+ const recent=recentWords()
  while(list.length<4){
    const candidates=pools.match.filter(c=>list.every(a=>a.key!==c.key&&a.he!==c.he&&a.en!==c.en))
    if(!candidates.length)break
-   list.push(choose(candidates,history,stars,progress,state.reviews))
+   const fresh=candidates.filter(c=>!locked(c)&&!recent.has(c.id))
+   list.push(choose(fresh.length?fresh:candidates,history,stars,progress,state.reviews))
  }
  return list
 }
@@ -315,7 +334,10 @@ slide.nextElementSibling?.scrollIntoView({behavior:matchMedia('(prefers-reduced-
      }
      const gap=state.retained?.[c.id]?.gap||0
      const milestone=[30,7,1].find(n=>priorGap<n&&gap>=n)
-     const change=milestone?' · Remembered after '+gap+(gap===1?' day':' days'):assisted?' · With help':cards.filter(locked).length>before?' · Word learned!':''
+     const learned=cards.filter(locked).length>before
+     const progressNote=type==='produce'?' · Recall '+(state.recalls[c.id]||0)+'/3':
+       ['meaning','flip'].includes(type)&&correct?' · Recognition only':''
+     const change=learned?' · Word learned!':milestone?' · Remembered after '+gap+(gap===1?' day':' days'):assisted?' · With help':locked(c)?'':progressNote
      feedback.innerHTML=type==='match'?'<b class="good">'+explain+change+'</b>':(correct?'<b class="good">Correct'+change+(combo>1?' · '+combo+' in a row':'')+'</b>':'<b class="miss">Keep practicing'+change+'</b>')+'<span>'+explain+'</span>'
    }
    counters()
@@ -440,6 +462,7 @@ slide.nextElementSibling?.scrollIntoView({behavior:matchMedia('(prefers-reduced-
    feedback.textContent='Recreate the Word Bank example'
  }else if(type==='match'){
    group=group||spacedGroup(c)
+   slide.targets=group.map(word=>word.id)
    const missed=new Set()
    prompt.innerHTML='<h2>0 / '+group.length+'</h2>'
    let first=null,pairs=0
@@ -485,21 +508,32 @@ function currentSet(){
  return sets.find(g=>g.level===stage&&g.id===state.setId&&g.words.some(c=>!locked(c)))||
    sets.find(g=>g.level===stage&&g.words.some(c=>!locked(c)))
 }
+function recentWords(){
+ return new Set([...stream.children].slice(-6).flatMap(s=>s.targets||[s.dataset.word]))
+}
 function connect(task){
- if(sessionType||task.retry||task.due||!task.card&&task.type!=='listen')return task
+ if(sessionType||!task.card&&task.type!=='listen')return task
  const group=currentSet()
- if(!group)return task
- if(task.type==='listen')return {...task,card:group.words}
- if(task.type==='story'||task.type==='context')return task
- if(task.type==='roots'){
-   const related=pools.roots.filter(n=>group.words.includes(n.family.base))
-   return related.length?{...task,card:pick(related)}:task
- }
- const usable=group.words.filter(c=>pools[task.type]?.includes(c)&&!locked(c))
- if(!usable.length||Math.random()>.68)return task
- const recent=state.recentPractice||[]
- const fresh=usable.filter(c=>!recent.includes(c.id))
- return {...task,card:choose(fresh.length?fresh:usable,history,stars,progress,track(task.type))}
+ if(task.type==='listen')return group?{...task,card:group.words}:task
+ const {type,card}=task
+ if(!card.ids||!pools[type])return task
+ if(task.due&&track(type)[card.id]?.due<=Date.now())return task
+ if(task.retry&&!locked(card))return task
+ const recent=recentWords()
+ const open=pools[type].filter(c=>!c.ids||!locked(c))
+ const fresh=open.filter(c=>!recent.has(c.id))
+ const nearby=fresh.filter(c=>group?.words.includes(c))
+ if(!task.due&&!task.retry&&fresh.includes(card)&&(!nearby.length||Math.random()>.4))return task
+ const options=nearby.length&&type!=='context'?nearby:fresh.length?fresh:open
+ if(!options.length)return task
+ return {type,card:choose(options,history,stars,progress,track(type))}
+}
+function takeNext(){
+ // Follow-ups bypass the planner. Check the actual previous activity too.
+ const family=t=>t==='produce'?'focus':t
+ const last=family(stream.lastElementChild?.dataset.game)
+ const i=queue.findIndex(q=>family(q.type)!==last)
+ return queue.splice(Math.max(0,i),1)[0]
 }
 function fill(){
  while(queue.length<20)queue.push(plan())
@@ -513,11 +547,17 @@ function fill(){
      show({type:'storyReview',card:next}).storyWord=next
      storyGap=0
    }else{
-     const task=connect(queue.shift())
+     const task=connect(takeNext())
      const photo=task.type==='story'&&!sessionType&&!task.retry&&!task.due&&
        Date.now()-(state.photoLast||0)>12*3600000&&
        !stream.querySelector('.photo-post')
      const slide=photo?photoPost(stream,ui,state,save):show(task)
+     slide.dataset.game??=task.type
+     if(task.card?.ids){
+       slide.dataset.word=task.card.id
+       slide.targetCard=task.card
+       slide.scheduled=!!task.due
+     }
      if(task.due)slide.querySelector('.label')?.classList.add('scheduled-review')
      if(task.type==='transfer'&&task.linked==='context'){
        slide.querySelector('.label').textContent='Same word · New scene'
@@ -534,6 +574,7 @@ function scroll(){
  if(!target||target===current)return
  current.leave?.()
  current=target
+ current.visited=true
  if(document.documentElement.dataset.reading!==(state.reading||'tap'))ui.setReading()
  current.updateMark?.()
  current.activate?.()
@@ -671,7 +712,7 @@ function start(which,target){
  }else{
    // Keep the next due production prompt out of the opening recognition card.
    const reserve=dueCards().find(p=>p.type==='produce')?.card
-   const opening=reserve?short.filter(c=>c!==reserve):short
+   const opening=short.filter(c=>c!==reserve&&!locked(c))
    const card=(state.count||history.length)?choose(opening.length?opening:short,history,stars,progress,state.reviews):cards.find(c=>c.id==='ro-tse.want')
    history.push(card.id)
    types.push('meaning')

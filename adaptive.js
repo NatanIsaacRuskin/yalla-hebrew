@@ -1,7 +1,7 @@
 import {shuffled} from './review.js'
 
 // Select on arrival, since the feed plans ahead of the learner's answers.
-export function nextPrompt(g,state,locked){
+export function nextPrompt(g,state,locked,mixed=false){
  const remaining=g.words.filter(c=>!locked(c))
  const pool=remaining.length?remaining:g.words
  const recent=state.recentPractice||[]
@@ -13,7 +13,7 @@ export function nextPrompt(g,state,locked){
    return 4-(state.recalls[c.id]||0)
  }
  // Interpose a maintenance review when only one tricky word is left.
- if(remaining.length===1&&recent[0]===remaining[0].id&&g.words.length>1){
+ if(!mixed&&remaining.length===1&&recent[0]===remaining[0].id&&g.words.length>1){
    const others=g.words.filter(locked)
    return {c:others.find(w=>!recent.includes(w.id))||others[0],support:false}
  }
@@ -22,7 +22,8 @@ export function nextPrompt(g,state,locked){
 }
 
 export function adaptiveCard({slide,g,state,locked,el,btn,detail,hooks,recordRecall,save,done,match}){
- const {c,support}=nextPrompt(g,state,locked)
+ const {c,support}=nextPrompt(g,state,locked,!!slide.dataset.set)
+ slide.dataset.word=c.id
  const hero=el('div','','hero'),prompt=el('div','','prompt recall-prompt'),controls=el('div','','controls')
  const label=el('div',support?'With support':'Recall','label')
  const next=done?btn('Back to Learn',()=>done(true),'next'):btn('↑   Swipe up for next',()=>slide.nextElementSibling?.scrollIntoView({behavior:'smooth'}),'next')
@@ -37,6 +38,7 @@ export function adaptiveCard({slide,g,state,locked,el,btn,detail,hooks,recordRec
    state.support??={}
    state.support[c.id]=!ok
    const priorGap=state.retained?.[c.id]?.gap||0
+   const known=locked(c)
    if(!guided)recordRecall(c,ok)
    else save()
    const finished=g.words.every(locked)
@@ -44,6 +46,7 @@ export function adaptiveCard({slide,g,state,locked,el,btn,detail,hooks,recordRec
    label.textContent=guided?'Guided practice':'Recall'
    prompt.replaceChildren(title(),btn(c.he,()=>detail(c),'big'),el('div',c.tr,'tr'),el('div',c.en))
    controls.replaceChildren(el('b',result,ok?'good':'miss'),el('small',c.root))
+   if(!known&&locked(c))controls.prepend(el('b','Word learned ✓','good'))
    const gap=state.retained?.[c.id]?.gap||0
    if(gap>priorGap)controls.append(el('small','Remembered after '+gap+(gap===1?' day':' days'),'good'))
    if(!ok&&hook)controls.append(el('small',hook))

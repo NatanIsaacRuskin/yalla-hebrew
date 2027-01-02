@@ -363,7 +363,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    if(typeof selected!=='number')return learn()
    const list=sets.filter(g=>g.level===selected)
    screen('Word sets','Level '+selected)
-   page.append(btn('← Learn',learn,'link'),el('p','Recall each word three times in a row to finish a set.'))
+   page.append(btn('← Learn',learn,'link'),el('p','Recall each word three times in a row. English → Hebrew and unaided sentence blanks both count. Matching and picking a meaning are practice.'))
    levels(selected,groups)
    list.forEach((g,i)=>{
      const b=btn((i+1)+'.  '+g.title,()=>study(g),'list')
@@ -509,14 +509,21 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    stream.append(slide)
    adaptiveCard({slide,g,state,locked,el,btn,detail:openWord,hooks,recordRecall,save,done:finished=>finished?start('sets'):adaptive(g),match:()=>{group=g;match()}})
  }
+ let focusVisits=0
  function focusCard(introduce){
+
    const slide=el('article','','learning focus')
    stream.append(slide)
+   slide.dataset.game="focus"
    // Resolve the step when it reaches the screen, after previous answers.
    slide.activate=()=>{
      slide.activate=null
      const available=sets.filter(g=>g.level===activeLevel()&&g.words.some(c=>!locked(c)))
-     const g=available.find(g=>g.id===state.setId)||available[0]||pick(sets.filter(g=>g.level===activeLevel()))
+     const active=available.find(g=>g.id===state.setId)||available[0]
+     const nearby=available.slice(0,3)
+     const rotate=introduce&&nearby.length>1&&focusVisits++%4===3
+     const g=rotate?nearby[(nearby.indexOf(active)+1)%nearby.length]:active||pick(sets.filter(g=>g.level===activeLevel()))
+     slide.dataset.set=g.id
      const words=g.words
      state.setId=g.id
      state.intros??={}
@@ -570,7 +577,11 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      slide.classList.add('story','context','drill')
      exercise({type,slide,item,c:card,hero,prompt,controls,el,btn,detail:openWord,grade:(right,helped)=>{
        slide.leave()
+       const wasKnown=type==='transfer'&&locked(card)
        if(!right||!helped)schedule(card,right,type,helped)
+       if(type==='transfer'&&!helped&&!wasKnown){
+         hero.append(el('small',locked(card)?'Word learned ✓':'Recall '+(state.recalls[card.id]||0)+'/3','good'))
+       }
        award()
      }})
      return slide
