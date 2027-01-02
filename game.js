@@ -138,14 +138,16 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
  for(const root of [stream,page])reader.observe(root,{childList:true,subtree:true})
  setReading()
  const phraseBook=phraseQueue(state,save)
- let tapped
+ let tapped,lastTokenTap
  function clearPhrase(){
    document.querySelectorAll('.phrase-hit').forEach(n=>n.classList.remove('phrase-hit'))
    tapped=null
  }
  for(const root of [stream,page])root.addEventListener('click',e=>{
    clearPhrase()
-   tapped=tappedPhrase(e.target.closest('.token'))
+   const token=e.target.closest('.token')
+   lastTokenTap=token?{x:e.clientX,y:e.clientY,time:e.timeStamp}:null
+   tapped=tappedPhrase(token)
    if(tapped)phraseBook.encounter(tapped,true)
    setTimeout(()=>{tapped=null},0)
  },true)
@@ -154,8 +156,15 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
  for(const root of [stream,page])choiceLookup(root,lookup)
  stream.addEventListener('scroll',()=>{if(preview)close()})
  document.addEventListener('click',e=>{
-   if(preview&&!e.target.closest('[data-inspecting]')&&!sheet.contains(e.target)&&!e.target.closest('.token,.reading button,.answer-key,.big,.anchor,.branch,.study,.daily,.family-link,.word-link'))close()
+   if(preview&&!e.target.closest('[data-inspecting],.glass-shade')&&!sheet.contains(e.target)&&!e.target.closest('.token,.reading button,.answer-key,.big,.anchor,.branch,.study,.daily,.family-link,.word-link'))close()
  },true)
+ $('.glass-shade').onclick=e=>{
+   // A quick second tap can land on the shade as the card moves to center.
+   const tap=lastTokenTap
+   if(preview&&tap&&e.timeStamp-tap.time<450&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<24){
+     content.querySelector('.lookup-summary')?.click()
+   }else close()
+ }
  $('#close').onclick=close
  document.addEventListener('keydown',e=>{if(e.key==='Escape')close()})
  let stopSong
