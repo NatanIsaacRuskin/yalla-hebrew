@@ -41,14 +41,11 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      const r=n.getBoundingClientRect(),mid=stream.getBoundingClientRect().top+stream.clientHeight/2
      return r.top<=mid&&r.bottom>mid
    })
-   if(active?.captionMode){
-     const visible=active.classList.contains('captioned')
-     const next=!visible?'niqqud':mode==='niqqud'?'always':'tap'
-     active.captionMode(next!=='tap')
-     setReading(next)
-     return
-   }
-   setReading(mode==='always'?'tap':mode==='niqqud'?'always':'niqqud')
+   const next=mode==='always'?'tap':mode==='niqqud'?'always':'niqqud'
+   state.reading=next
+   save()
+   setReading(next)
+   active?.captionMode?.(next!=='tap')
  })
  $('header').insertBefore(pronunciation,$('#stats'))
  function setReading(mode=state.reading||'tap'){
@@ -528,10 +525,10 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    }
    renderTheme()
    page.append(el('h3','Appearance'),themes)
-   const readings=el('div','','reading-options')
+   const readings=el('div','','reading-options aids')
    function renderReading(){
      readings.replaceChildren()
-     for(const [value,text] of [['tap','On tap'],['always','Always'],['off','Off']]){
+     for(const [value,text] of [['tap','Plain'],['niqqud','Niqqud'],['always','Both'],['off','Off']]){
        const selected=(state.reading||'tap')===value
        const control=btn(text,()=>{
          state.reading=value;save();setReading();renderReading()
@@ -541,7 +538,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      }
    }
    renderReading()
-   page.append(el('h3','Transliteration'),readings,el('p','Tap ? once for niqqud, twice for transliteration and again for plain Hebrew. Each new card starts with your saved setting. Tap a Hebrew word for its meaning, then tap again for forms and Ask AI. Hold a Hebrew answer choice to look it up.'),el('h3','Question types'))
+   page.append(el('h3','Reading help'),readings,el('p','Tap ? once for niqqud, twice for transliteration and again for plain Hebrew. Your choice stays on across cards and sessions. Niqqud and Both also turn on listening captions. Off hides pronunciation in word cards too. Tap a Hebrew word for its meaning, then tap again for forms and Ask AI. Hold a Hebrew answer choice to look it up.'),el('h3','Question types'))
    const choices=[...new Set(mix)]
    const active=new Set(state.types||choices.filter(t=>t!=='dictation'))
    function redraw(){

@@ -189,10 +189,14 @@ export function soundControls({slide,src,el,btn,ended,text}){
      player.src=url
    }).catch(()=>{status.textContent='Audio unavailable. Tap to retry.'}).finally(()=>{normal.disabled=false})
  }
- slide.activate=prepare
+ slide.activate=()=>{
+   slide.captionMode?.(['niqqud','always'].includes(document.documentElement.dataset.reading))
+   prepare()
+ }
  slide.dispose=()=>{stopHighlight();player.pause();if(url)URL.revokeObjectURL(url)}
  const box=el('div','','audio-controls')
- const status=el('small','Listen once before you answer.')
+ const status=el('small','','audio-status')
+ status.setAttribute('role','status')
  const speed=el('input'),seek=el('input')
  speed.type=seek.type='range'
  Object.assign(speed,{min:'0.5',max:'1.5',step:'0.05',value:localStorage.getItem('yalla-speed')||'1'})
@@ -269,10 +273,10 @@ export function soundControls({slide,src,el,btn,ended,text}){
  player.onpause=stopHighlight
  const leave=slide.leave
  slide.leave=()=>{stopHighlight();if(playing===player)stopAudio();leave?.()}
- player.onplaying=()=>{stopHighlight();tick();normal.textContent='↻ Replay';status.textContent='Listening…'}
+ player.onplaying=()=>{stopHighlight();tick();normal.textContent='↻ Replay';status.textContent=''}
  player.onended=()=>{
    stopHighlight()
-   status.textContent='Replay as often as you like.'
+   status.textContent=''
    if(!heard){heard=true;update();ended?.()}
  }
  return box

@@ -517,3 +517,33 @@ header:has(.quiet-mode:not([hidden])) #stats{gap:6px;white-space:nowrap}
 .drill .audio-blank{min-width:2.4em;border:1px dashed currentColor}
 .drill.captioned .prompt>.passage{display:none}
 .drill[data-game=dictation] input:placeholder-shown{direction:ltr;text-align:center}
+
+/* Keep the reading control and progress aligned with the quiet switch. */
+header .inspect{width:42px;height:42px;font:650 21px/1 system-ui;margin-right:10px;background:#86a9c414}
+header .inspect::before{inset:-1px}
+header .quiet-mode:not([hidden])~.inspect{margin:0}
+header .quiet-mode{min-height:36px}
+header:has(.quiet-mode:not([hidden])){gap:10px}
+header #stats b{padding:7px 10px;white-space:nowrap}
+.reading-options.aids{grid-template-columns:repeat(4,1fr)}
+.reading-options.aids button{min-height:44px;font-size:14px}
+@media(max-width:410px){
+ header #stats span,header .quiet-mode span{display:none}
+ header .quiet-mode{width:38px;height:38px;justify-content:center;padding:0}
+ header .quiet-mode svg{width:19px;height:19px}
+}
+@media(max-width:350px){
+ header:has(.quiet-mode:not([hidden])){gap:5px;padding-inline:2%}
+ header:has(.quiet-mode:not([hidden])) strong{font-size:22px}
+ header:has(.quiet-mode:not([hidden])) #stats b{font-size:11px}
+}
+#stream :is(.listen,.drill) .audio-controls{
+ padding:12px 14px 6px;border-radius:22px;background:linear-gradient(135deg,#65cbb318,#87abdd0d);
+ border:1px solid #85b9b840;box-shadow:inset 0 1px #ffffff12
+}
+#stream .listen .audio-controls:before,.audio-status:empty{display:none}
+#stream .audio-controls .audio-speed{margin:0;gap:10px}
+#stream .audio-speed .action{min-height:44px;padding:6px 8px;border-radius:15px}
+#stream .audio-controls .audio-time{font-size:12px;margin-top:4px}
+#stream .audio-status:not(:empty){display:block;padding:3px 0 7px}
+#stream .drill .prompt>.passage{margin-top:14px}
