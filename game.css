@@ -504,3 +504,12 @@ header:has(.quiet-mode:not([hidden])) #stats{gap:6px;white-space:nowrap}
 .writecard .result p:empty{display:none}
 .rule .ctbl.cex td.hf:first-child{width:50%;padding-right:16px}
 .rule bdi[lang=he]{display:inline-block;max-width:100%;vertical-align:baseline}
+.token.phrase-hit{background:#36cfa438;border-radius:5px;box-shadow:0 2px var(--mint)}
+.phrase-note{margin:0 44px 12px 0;padding:10px 12px;border-radius:14px;background:#39cdae1c;font-weight:650}
+.phrase-note bdi{font-size:20px;color:var(--mint)}
+.phrase-note small{display:block;font-weight:400;line-height:1.45;margin-top:4px}
+.phrase-card h2{margin:6px 0;font-size:clamp(30px,5dvh,44px)}
+.phrase-card h3{margin:10px 0;color:var(--mint)}
+.phrase-rule{line-height:1.5;max-width:32ch}
+.phrase-card .passage{margin-top:14px;font-size:22px}
+.phrase-card .controls{min-height:20dvh}

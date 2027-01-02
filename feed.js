@@ -535,9 +535,17 @@ function takeNext(){
  const i=queue.findIndex(q=>family(q.type)!==last)
  return queue.splice(Math.max(0,i),1)[0]
 }
+function phrasesOn(){
+ return mode==='feed'&&!sessionType&&enabledTypes().includes('grammar')&&enabledTypes().length>1
+}
 function fill(){
  while(queue.length<20)queue.push(plan())
  while(stream.children.length<lastIndex+4&&queue.length){
+   const lesson=phrasesOn()&&ui.phraseBook.take()
+   if(lesson){
+     ui.phraseCard(lesson)
+     continue
+   }
    const storiesOn=enabledTypes().includes('story')
    const next=storiesOn&&storyGap>=3&&Object.values(state.storyWords||{})
      .filter(w=>w.level<=stage&&w.due<=Date.now()&&
@@ -572,6 +580,7 @@ function scroll(){
    [...stream.children].findIndex(el=>el.getBoundingClientRect().bottom>stream.clientHeight/2)
  const target=stream.children[index]
  if(!target||target===current)return
+ if(phrasesOn())ui.phraseBook.leave(current)
  current.leave?.()
  current=target
  current.visited=true

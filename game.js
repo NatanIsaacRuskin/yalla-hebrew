@@ -1,3 +1,4 @@
+import {phraseQueue,tappedPhrase} from './phrases.js'
 import {contextReadings} from './context.js'
 import {memoryStage,skillSummary} from './skills.js'
 import {studied} from './practice-pool.js'
@@ -136,8 +137,20 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
  })
  for(const root of [stream,page])reader.observe(root,{childList:true,subtree:true})
  setReading()
+ const phraseBook=phraseQueue(state,save)
+ let tapped
+ function clearPhrase(){
+   document.querySelectorAll('.phrase-hit').forEach(n=>n.classList.remove('phrase-hit'))
+   tapped=null
+ }
+ for(const root of [stream,page])root.addEventListener('click',e=>{
+   clearPhrase()
+   tapped=tappedPhrase(e.target.closest('.token'))
+   if(tapped)phraseBook.encounter(tapped,true)
+   setTimeout(()=>{tapped=null},0)
+ },true)
  let preview
- function close(){preview=null;sheet.classList.remove('quick');sheet.hidden=true;content.replaceChildren()}
+ function close(){clearPhrase();preview=null;sheet.classList.remove('quick');sheet.hidden=true;content.replaceChildren()}
  for(const root of [stream,page])choiceLookup(root,lookup)
  stream.addEventListener('scroll',()=>{if(preview)close()})
  document.addEventListener('click',e=>{
@@ -161,6 +174,35 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
      wordButtons(n,part=>btn(part,()=>lookup(part,context),'token'))
    }
  }
+ function phraseNote(p){
+   const note=el('div','','phrase-note')
+   const title=el('bdi',p.id.replace('-','־'))
+   title.dir='rtl'
+   note.append(title,' · '+p.meaning,el('small',p.rule))
+   return note
+ }
+ function phraseCard({phrase:p,example}){
+   const slide=el('article','','learning phrase-card')
+   slide.dataset.game='phrase'
+   const hero=el('div','','hero'),controls=el('div','','controls')
+   const line=el('div',example,'passage')
+   line.dir='rtl';line.lang='he'
+   tokens(line,{title:example})
+   const heading=el('h2',p.id.replace('-','־'))
+   heading.dir='rtl'
+   hero.append(el('div','Phrase you just saw','label'),heading,el('div',p.sound,'tr'),el('h3',p.meaning),el('div',p.rule,'phrase-rule'))
+   if(example!==p.id)hero.append(line)
+   const later=btn('Review later',()=>{
+     controls.replaceChildren(el('b','Saved for later · Swipe up'))
+   },'link')
+   controls.append(btn('Got it',()=>{
+     phraseBook.learn(p.id)
+     controls.replaceChildren(el('b','✓ Phrase learned · Swipe up','good'))
+   },'action'),later)
+   slide.append(hero,controls)
+   stream.append(slide)
+   return slide
+ }
  const openWord=c=>lookup(c.he,c,{e:c.en,t:c.tr},c)
  function lookup(word,context,t,known){
    const key=clean(word)
@@ -169,7 +211,11 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    // A listening target has a translation tied to this exact sentence.
    const target=gaps.find(g=>g.text===context?.title&&g.target===key)
    const meaningHere=target?{...entry,e:target.meaning}:entry
-   const expand=()=>detail(c,word,meaningHere,context,true)
+   const phrase=tapped?.phrase
+   const expand=()=>{
+     detail(c,word,meaningHere,context,true)
+     if(phrase)content.prepend(phraseNote(phrase))
+   }
    if(preview===key)return expand()
    preview=key
    sheet.classList.add('quick')
@@ -182,6 +228,7 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    if(key==='ולהעביד')summary.append(el('small','Standard u- before a shva · often ve- in speech'))
    summary.append(el('strong',c?'Full card & forms  ›':'Word details  ›'))
    content.replaceChildren(summary)
+   if(phrase)content.prepend(phraseNote(phrase))
    const meaning=meaningHere?.e||c?.en
    if((context?.story||context?.song)&&meaning){
      const deck=state.storyWords??={}
@@ -958,5 +1005,5 @@ export function game({trees,weaknesses,dueCards,schedule,sets,locked,activeLevel
    }else return false
    return true
  }
- return {setReading,trackRecall,familiar,focusCard,learningCard,open,reset,attach,lookup,award,afterMatch}
+ return {phraseBook,phraseCard,setReading,trackRecall,familiar,focusCard,learningCard,open,reset,attach,lookup,award,afterMatch}
 }
