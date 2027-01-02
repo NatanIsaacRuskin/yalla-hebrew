@@ -3,6 +3,7 @@ const viewport=window.visualViewport
 const shell=document.querySelector('main')
 const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches
 if(standalone){
+ document.documentElement.classList.add("standalone")
  document.documentElement.style.height=document.body.style.height='100lvh'
  shell.style.height='var(--visible, max(100%, 100lvh))'
 }

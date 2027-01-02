@@ -28,8 +28,10 @@ export function contextCard({item,c,hero,prompt,controls,el,btn,lookup,grade,sta
  mark.addEventListener('click',()=>helped=true,true)
  line.append(before,mark,after)
  const label=el('div','From context','label')
- hero.append(label,prompt)
- prompt.append(line)
+ const scene=el("section","","context-scene")
+ scene.append(label,line)
+ prompt.append(scene)
+ hero.append(prompt)
  const key=()=>btn(item.target+' · '+item.meaning,()=>lookup(item.target,c,{e:item.meaning},c),'answer-key')
  function finish(right,guess){
    if(done)return

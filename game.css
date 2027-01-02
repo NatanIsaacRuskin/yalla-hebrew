@@ -420,9 +420,6 @@ html[data-theme][data-reading=niqqud] header .inspect{color:#382007}
 #page .modes{grid-template-columns:repeat(5,minmax(0,1fr))}
 #page .modes button{font-size:clamp(12px,3.55vw,14px);min-width:0}
 .review-empty{display:block;padding:16px 0;color:inherit;opacity:.8}
-#stream .inference .hero>.label{padding:5px 12px;border-radius:20px;background:#9681dd24;color:#d8caff;letter-spacing:1.5px}
-[data-theme=light] #stream .inference .hero>.label{color:#614397}
-#stream .inference .passage{padding:14px;background:#819fbd12;border:1px solid #849ebb38;border-radius:18px;line-height:1.65}
 #stream .inference .controls{gap:8px;margin-bottom:0}
 #stream .inference .option{justify-content:center;font-weight:600}
 #stream .inference .link{min-height:40px;font-size:14px}
